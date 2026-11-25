@@ -1060,6 +1060,13 @@ public final class BowgunRig implements GeoReplacedEntity {
 	 * </ul>
 	 */
 	private PlayState pickKineticSword(AnimationState<BowgunRig> state, Entity entity, GunClientState.Entry entry) {
+		if (entry != null && entry.state == TkGun.State.ROLL && entry.kineticRollCombo) {
+			// 翻滚六连斩必须优先于普通翻滚：状态仍是 ROLL，但身体要播完整挥剑段。
+			int step = Math.max(1, Math.min(6, entry.shotIndex));
+			resetKineticRunAnimationBridges();
+			state.getController().transitionLength(0);
+			return play(state, "GS_ATK_" + step);
+		}
 		// 翻滚：恢复为真实翻滚位移，但动画用持剑奔跑动作（用户要求）。
 		if (entry != null && (entry.state == TkGun.State.ROLL || entry.state == TkGun.State.ROLL_TO_IDLE)) {
 			resetKineticRunAnimationBridges();
@@ -1070,11 +1077,6 @@ public final class BowgunRig implements GeoReplacedEntity {
 			resetKineticRunAnimationBridges();
 			state.getController().transitionLength(0);
 			return play(state, kineticJumpAnimation(entity, entry));
-		}
-		if (entry != null && entry.state == TkGun.State.ROLL && entry.kineticRollCombo) {
-			int step = Math.max(1, Math.min(6, entry.shotIndex));
-			state.getController().transitionLength(0);
-			return play(state, "GS_ATK_" + step);
 		}
 		if (entry != null && entry.state == TkGun.State.MELEE) {
 			if (entry.meleeReturning) {
