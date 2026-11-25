@@ -768,6 +768,8 @@ public final class TkGunClient {
 				com.mechaniciancombat.client.entity.BoltProjectileRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.BULLET_ENTITY.get(),
 				com.mechaniciancombat.client.entity.BulletRenderer::new);
+		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.STEEL_ARROW_IMPACT_ENTITY.get(),
+				com.mechaniciancombat.client.entity.SteelArrowImpactEntityRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.MOLTEN_TRIDENT_ENTITY.get(),
 				com.mechaniciancombat.client.entity.MoltenTridentEntityRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.WIND_CHARGE_ENTITY.get(),
@@ -833,6 +835,8 @@ public final class TkGunClient {
 
 	private static void setupClient() {
 		com.mechaniciancombat.client.rig.BowgunPlayerAnimatorPose.register();
+		com.mechaniciancombat.client.rig.PlayerLocomotionPoseBridge.register();
+		PlayerLocomotionAnimation.register();
 		SoulAnchorRopeRenderer.register();
 		SoulChainWorldRenderer.register();
 		WarBannerPlayerAnimation.register();
@@ -913,6 +917,10 @@ public final class TkGunClient {
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(TkGunClient::onClientTick);
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
 				com.mechaniciancombat.client.AnchorLockParticleRenderer::onRenderLevelStage);
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+				SlashHitForegroundRenderer::onRenderLevelStage);
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+				KineticSwordSparkForegroundRenderer::onRenderLevelStage);
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, TkGunClient::onRenderTick);
 		TkGun.LOGGER.info("[tkgun] 客户端就绪: GeckoLib 玩家动画 rig");
 	}
@@ -931,7 +939,9 @@ public final class TkGunClient {
 
 	private static void tick(Minecraft client) {
         MeleeImpactClientState.tick();
+        KineticSwordSparkClientState.tick(client);
 		GunClientState.tickAll();
+		PlayerLocomotionAnimation.tick(client);
 		CombatBackpackClientState.tick(client);
 		WarBannerSkillClientState.tick(client.level == null ? 0L : client.level.getGameTime());
 		JumpBackpackClientState.tick(client);
@@ -954,8 +964,12 @@ public final class TkGunClient {
 			heldGunLastTick = false;
 			FallbackShoulderCamera.leave(client);
 			GunCamera.resetVanillaState();
+			CameraPerspectiveTransition.reset();
 			// Player entity IDs can be reused after reconnecting; discard the previous world's sampled PAL poses.
 			com.mechaniciancombat.client.rig.BowgunPlayerAnimatorPose.clear();
+			com.mechaniciancombat.client.rig.PlayerLocomotionPoseBridge.clear();
+			com.mechaniciancombat.client.rig.PlayerLocomotionRigClient.clear();
+			KineticSwordSparkClientState.clear();
 			com.mechaniciancombat.client.rig.BowgunRig.clearUpperOperations();
 			MOVES.clear();
 			VENTING_PLAYERS.clear();
@@ -993,14 +1007,32 @@ public final class TkGunClient {
 			ClientNetwork.send(new com.mechaniciancombat.net.KineticSwordMovementPayload(kineticMoveInput));
 			kineticSwordMoveInput = kineticMoveInput;
 		}
-		// —— 动能剑右键 = 切换立场 ——
-		// 剑没有瞄准/射击：右键只报一次“意图”，由服务端判定热量与状态。
-		// 翻滚、滑铲、近战挥砍期间不抢输入，避免和位移/攻击动作互相打断。
+		// —— 动能剑右键 = 上游特殊分支 ——
+		// 只在连段中后段生效；服务端按当前 ATK 段决定 GS_ATK_2-5 / 3-5 / 4-5。
 		boolean kineticUseDown = kineticSwordNow && client.screen == null
 				&& client.options.keyUse.isDown();
 		if (kineticUseDown && !kineticStanceUseDown) {
-			// 立场是独立状态：攻击/连斩期间也允许右键关闭或开启。
-			ClientNetwork.send(new com.mechaniciancombat.net.KineticStancePayload());
+			GunClientState.Entry swordState = GunClientState.get(client.player.getId());
+			if (swordState != null && swordState.state == TkGun.State.MELEE
+					&& !swordState.meleeReturning
+					&& swordState.kineticSwordSpecial <= 0
+					&& swordState.elapsed >= TkGun.kineticSwordSpecialCutTick(
+							Math.max(1, Math.min(6, swordState.shotIndex))) / 2) {
+				net.minecraft.world.phys.Vec3 effect =
+						com.mechaniciancombat.client.rig.BowgunRigRenderer
+								.effectsPosition(client.player.getId());
+				if (effect == null) {
+					effect = com.mechaniciancombat.client.rig.BowgunRigRenderer
+							.locatorPosition(client.player.getId());
+				}
+				if (effect == null) {
+					effect = client.player.getEyePosition()
+							.add(client.player.getViewVector(1.0F).scale(1.25D))
+							.add(0.0D, -0.45D, 0.0D);
+				}
+				ClientNetwork.send(new com.mechaniciancombat.net.GunMeleePayload(
+						true, false, true, effect.x, effect.y, effect.z));
+			}
 		}
 		kineticStanceUseDown = kineticUseDown;
         boolean jumpDown = client.screen == null && client.options.keyJump.isDown();
@@ -1009,12 +1041,11 @@ public final class TkGunClient {
                     || client.player.getMainHandItem().is(com.mechaniciancombat.registry.ModRegistries.ABYSSAL_ANCIENT_CANNON.get())
                     || client.player.getMainHandItem().is(com.mechaniciancombat.registry.ModRegistries.KINETIC_SWORD.get()))) {
             if (TkGun.isKineticSword(client.player)) {
-                // 空格快速六连斩：本地先开窗口，避免状态包往返期间被当成普通重劈减速。
-                if (client.player.onGround() && !client.player.isUsingItem()) {
-                    GunClientState.beginKineticComboLocal();
-                }
+                // 空格 = 开启/关闭本地立场；六连斩改由翻滚键触发。
+                ClientNetwork.send(new com.mechaniciancombat.net.KineticStancePayload());
+            } else {
+                ClientNetwork.send(new com.mechaniciancombat.net.GunJumpPayload());
             }
-            ClientNetwork.send(new com.mechaniciancombat.net.GunJumpPayload());
         }
         jumpSkillKeyDown = jumpDown;
 		if (!holdingGunNow && heldGunLastTick) {
@@ -1307,6 +1338,7 @@ public final class TkGunClient {
 				try { ShoulderSurfBridge.enterBuiltInCamera(); }
 				catch (Throwable t) { TkGun.LOGGER.warn("[tkgun] 无法切离 ShoulderSurfing 相机", t); }
 			}
+			CameraPerspectiveTransition.beginEquip(Minecraft.getInstance());
 			return false;
 		}
 		@Override public boolean isShoulder() { return false; }
@@ -1330,6 +1362,7 @@ public final class TkGunClient {
 			if (client.options.getCameraType() != previous) client.options.setCameraType(previous);
 		}
 		@Override public void onRelease() {
+			CameraPerspectiveTransition.beginUnequip(Minecraft.getInstance());
 			FallbackShoulderCamera.leave(Minecraft.getInstance());
 			GunCamera.resetVanillaState();
 		}

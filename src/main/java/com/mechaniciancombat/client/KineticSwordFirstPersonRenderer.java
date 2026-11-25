@@ -1,6 +1,8 @@
 package com.mechaniciancombat.client;
 
 import com.mechaniciancombat.client.rig.KineticSwordEnergyItemLayer;
+import com.mechaniciancombat.client.rig.KineticSwordRotateEffect;
+import com.mechaniciancombat.client.rig.KineticSwordRotateEffectItemLayer;
 import com.mechaniciancombat.client.rig.KineticSwordEnergyEffect;
 import com.mechaniciancombat.item.KineticSwordFpaItem;
 import com.mechaniciancombat.registry.ModRegistries;
@@ -35,6 +37,7 @@ public final class KineticSwordFirstPersonRenderer extends GeoItemRenderer<Kinet
 		super(new KineticSwordFpaGeoModel());
 		this.animatable = item;
 		addRenderLayer(new KineticSwordEnergyItemLayer(this));
+		addRenderLayer(new com.mechaniciancombat.client.rig.KineticSwordRotateEffectItemLayer(this));
 	}
 
 	public static void render(LocalPlayer player, float tickDelta, PoseStack poseStack,
@@ -93,6 +96,11 @@ public final class KineticSwordFirstPersonRenderer extends GeoItemRenderer<Kinet
 								  RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer,
 								  boolean isReRender, float partialTick, int packedLight,
 								  int packedOverlay, float red, float green, float blue, float alpha) {
+		if (KineticSwordRotateEffect.isEffectBone(bone.getName())
+				&& Minecraft.getInstance().player != null) {
+			KineticSwordRotateEffect.apply(bone, Minecraft.getInstance().player,
+					KineticSwordFirstPersonState.animationName(), partialTick);
+		}
 		if (KineticSwordEnergyEffect.isEnergyBone(bone.getName())
 				&& Minecraft.getInstance().player != null) {
 			KineticSwordEnergyEffect.applyVisibility(bone, Minecraft.getInstance().player);

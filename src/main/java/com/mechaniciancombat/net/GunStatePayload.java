@@ -12,7 +12,7 @@ public record GunStatePayload(int playerId, byte state, int ticks, int heat, int
 							  boolean kineticDraft, boolean kineticAccelerationAttack,
 							  boolean kineticRunJump, boolean kineticReturn,
 							  boolean kineticStance, int kineticHeat,
-							  boolean kineticRollCombo) implements ModPacket {
+							  boolean kineticRollCombo, int kineticSwordSpecial) implements ModPacket {
 	public GunStatePayload(int playerId, byte state, int ticks, int heat, int shotIndex, int mag,
 						   boolean reloading, boolean focus, int shotSeq, boolean dashing,
 						   int dashTicks, int aimLockTicks, int heatLockTicks, String magAmmo,
@@ -20,7 +20,7 @@ public record GunStatePayload(int playerId, byte state, int ticks, int heat, int
 		this(playerId, state, ticks, heat, shotIndex, mag, reloading, focus, shotSeq, dashing,
 				dashTicks, aimLockTicks, heatLockTicks, magAmmo, rollCooldownTicks,
 				false, false, false, false, false, false, false, false, false, false, false,
-				false, 0, false);
+				false, 0, false, 0);
 	}
 
 	public GunStatePayload(int playerId, byte state, int ticks, int heat, int shotIndex, int mag,
@@ -32,7 +32,24 @@ public record GunStatePayload(int playerId, byte state, int ticks, int heat, int
 		this(playerId, state, ticks, heat, shotIndex, mag, reloading, focus, shotSeq, dashing,
 				dashTicks, aimLockTicks, heatLockTicks, magAmmo, rollCooldownTicks, meleeDash,
 				meleeReturning, meleeDashReturn, meleeReturnRun, meleeHoldOver, fortressSlide,
-				airborneIdle, false, false, false, false, false, 0, false);
+				airborneIdle, false, false, false, false, false, 0, false, 0);
+	}
+
+	public GunStatePayload(int playerId, byte state, int ticks, int heat, int shotIndex, int mag,
+						   boolean reloading, boolean focus, int shotSeq, boolean dashing,
+						   int dashTicks, int aimLockTicks, int heatLockTicks, String magAmmo,
+						   int rollCooldownTicks, boolean meleeDash, boolean meleeReturning,
+						   boolean meleeDashReturn, boolean meleeReturnRun, boolean meleeHoldOver,
+						   boolean fortressSlide, boolean airborneIdle,
+						   boolean kineticDraft, boolean kineticAccelerationAttack,
+						   boolean kineticRunJump, boolean kineticReturn,
+						   boolean kineticStance, int kineticHeat,
+						   boolean kineticRollCombo) {
+		this(playerId, state, ticks, heat, shotIndex, mag, reloading, focus, shotSeq, dashing,
+				dashTicks, aimLockTicks, heatLockTicks, magAmmo, rollCooldownTicks, meleeDash,
+				meleeReturning, meleeDashReturn, meleeReturnRun, meleeHoldOver, fortressSlide,
+				airborneIdle, kineticDraft, kineticAccelerationAttack, kineticRunJump, kineticReturn,
+				kineticStance, kineticHeat, kineticRollCombo, 0);
 	}
 
 	public static final PacketType<GunStatePayload> ID =
@@ -69,6 +86,7 @@ public record GunStatePayload(int playerId, byte state, int ticks, int heat, int
 				buf.writeBoolean(value.kineticStance());
 				buf.writeVarInt(value.kineticHeat());
 				buf.writeBoolean(value.kineticRollCombo());
+				buf.writeVarInt(value.kineticSwordSpecial());
 			},
 			buf -> new GunStatePayload(buf.readVarInt(), buf.readByte(), buf.readVarInt(),
 					buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
@@ -95,7 +113,8 @@ public record GunStatePayload(int playerId, byte state, int ticks, int heat, int
 					buf.readableBytes() > 0 && buf.readBoolean(),
 					buf.readableBytes() > 0 && buf.readBoolean(),
 					buf.readableBytes() > 0 ? buf.readVarInt() : 0,
-					buf.readableBytes() > 0 && buf.readBoolean()));
+					buf.readableBytes() > 0 && buf.readBoolean(),
+					buf.readableBytes() > 0 ? buf.readVarInt() : 0));
 
 	@Override
 	public PacketType<? extends ModPacket> getId() {

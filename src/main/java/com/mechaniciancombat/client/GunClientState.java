@@ -28,6 +28,8 @@ public final class GunClientState {
 		public int kineticHeat;
 		/** 翻滚/滑铲触发的六连斩：客户端按 2 倍速播放 GS_ATK_1..6。 */
 		public boolean kineticRollCombo;
+		/** 上游 r1071 右键特殊分支起始段（2/3/4，0=普通）。 */
+		public int kineticSwordSpecial;
 		/**
 		 * 动能剑落地后的收势窗口（客户端 tick 截止值）。
 		 *
@@ -142,6 +144,12 @@ public final class GunClientState {
 		e.kineticHeat = Math.max(0, Math.min(100, payload.kineticHeat()));
 		boolean wasKineticCombo = e.kineticRollCombo;
 		e.kineticRollCombo = payload.kineticRollCombo();
+		e.kineticSwordSpecial = Math.max(0, Math.min(4, payload.kineticSwordSpecial()));
+		if (newShotFrame && newState == TkGun.State.MELEE
+				&& (e.kineticSwordSpecial > 0 || e.kineticRollCombo
+				|| e.kineticAccelerationAttack)) {
+			spawnKineticSwordSpark(payload.playerId());
+		}
 		if (e.kineticRollCombo && isLocalPlayer(payload.playerId())) {
 			// 服务端确认连斩后延长本地锁，覆盖状态包往返和最后一段收势。
 			int lockTicks = Math.max(1, payload.ticks()) + 4;
@@ -230,6 +238,28 @@ public final class GunClientState {
 
 	public static Entry get(int entityId) {
 		return ENTRIES.get(entityId);
+	}
+
+	private static void spawnKineticSwordSpark(int entityId) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level == null) {
+			return;
+		}
+		net.minecraft.world.entity.Entity entity = client.level.getEntity(entityId);
+		if (entity == null) {
+			return;
+		}
+		net.minecraft.world.phys.Vec3 position =
+				com.mechaniciancombat.client.rig.BowgunRigRenderer.effectsPosition(entityId);
+		if (position == null) {
+			position = com.mechaniciancombat.client.rig.BowgunRigRenderer.locatorPosition(entityId);
+		}
+		if (position == null) {
+			position = entity.getEyePosition()
+					.add(entity.getViewVector(1.0F).scale(1.25D))
+					.add(0.0D, -0.45D, 0.0D);
+		}
+		KineticSwordSparkClientState.spawn(entity, position);
 	}
 
 	/** Whether an Alt press may start a real roll or the roll-to-slide follow-up. */
@@ -349,6 +379,7 @@ public final class GunClientState {
 		e.kineticSwordLandingIdleUntil = 0;
 		e.lastMeleeAnimation = null;
 		e.kineticRollCombo = false;
+		e.kineticSwordSpecial = 0;
 		kineticComboUntil = 0;
 		kineticComboLockUntil = 0;
 		kineticComboYawLocked = false;

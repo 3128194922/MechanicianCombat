@@ -145,6 +145,8 @@ public final class TkGun {
 	};
 	/** 六段攻击动作长度（tick），多留 1 tick 展示作者尾帧。 */
 	public static final int[] KINETIC_SWORD_ATTACK_TICKS = {16, 11, 11, 11, 11, 16};
+	/** 上游 r1071：ATK1-6 的最终前向判定距离（格）。 */
+	public static final int[] KINETIC_SWORD_ATTACK_RANGES = {3, 3, 4, 3, 3, 4};
 	/** ATK_2→3 / ATK_4→5 的安全连段切换点。 */
 	public static final int KINETIC_SWORD_QUICK_CHAIN_TICK = 8;
 	/** 加速循环 2-3-4-5 的三轮，之后由 ATK_6 收尾。 */
@@ -174,6 +176,47 @@ public final class TkGun {
 	public static final double KINETIC_SWORD_RUN_JUMP_VERTICAL_SPEED = 0.544852D;
 	public static final double KINETIC_SWORD_JUMP_FALL_FADE = 0.78D;
 	public static final int KINETIC_SWORD_JUMP_MAX_TICKS = 30;
+	/** 上游 r1071：右键特殊分支的伤害帧，索引 = 起始段 - 2。 */
+	public static final int[][] KINETIC_SWORD_SPECIAL_DAMAGE_TICKS = {
+			{4, 9, 14, 20},
+			{4, 9, 15},
+			{4, 10}
+	};
+	/** 上游 r1071：GS_ATK_2-5 / 3-5 / 4-5 的动作长度。 */
+	public static final int[] KINETIC_SWORD_SPECIAL_ATTACK_TICKS = {25, 20, 18};
+	/** 右键特殊分支的最早/最迟交接点，按当前连段索引。 */
+	public static final int[] KINETIC_SWORD_SPECIAL_CUT_TICKS = {14, 9, 9, 9, 9, 14};
+
+	public static int kineticSwordSpecialStart(int combo) {
+		return combo >= 1 && combo <= 3 ? combo + 1 : 0;
+	}
+
+	public static int kineticSwordAttackRange(int combo) {
+		return KINETIC_SWORD_ATTACK_RANGES[
+				Math.max(0, Math.min(KINETIC_SWORD_ATTACK_RANGES.length - 1, combo - 1))];
+	}
+
+	public static int kineticSwordSpecialCutTick(int combo) {
+		return KINETIC_SWORD_SPECIAL_CUT_TICKS[
+				Math.max(0, Math.min(KINETIC_SWORD_SPECIAL_CUT_TICKS.length - 1, combo - 1))];
+	}
+
+	public static int kineticSwordSpecialTicks(int startStep) {
+		return KINETIC_SWORD_SPECIAL_ATTACK_TICKS[
+				Math.max(0, Math.min(KINETIC_SWORD_SPECIAL_ATTACK_TICKS.length - 1,
+						startStep - 2))];
+	}
+
+	public static int[] kineticSwordSpecialDamageTicks(int startStep) {
+		return KINETIC_SWORD_SPECIAL_DAMAGE_TICKS[
+				Math.max(0, Math.min(KINETIC_SWORD_SPECIAL_DAMAGE_TICKS.length - 1,
+						startStep - 2))];
+	}
+
+	public static String kineticSwordSpecialAnimation(int startStep) {
+		return "GS_ATK_" + startStep + "-5";
+	}
+
 	// ---- 动能剑翻滚/滑铲连斩（本地玩法扩展）----
 	/** 连斩相对普通六段攻击的倍速：动作与伤害判定都按这个比例缩短。 */
 	public static final double KINETIC_SWORD_ROLL_COMBO_SPEED = 2.0D;

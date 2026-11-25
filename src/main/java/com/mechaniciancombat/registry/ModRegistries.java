@@ -291,6 +291,14 @@ public final class ModRegistries {
                     .sized(0.5F, 0.5F)
                     .clientTrackingRange(12).updateInterval(1)
                     .build(TkGun.id("soul_anchor_projectile").toString()));
+    /** 炮台弩矢命中点闪光（r1071）。 */
+    public static final RegistryObject<net.minecraft.world.entity.EntityType<com.mechaniciancombat.entity.SteelArrowImpactEntity>> STEEL_ARROW_IMPACT_ENTITY =
+            ENTITIES.register("steel_arrow_impact", () -> EntityType.Builder
+                    .<com.mechaniciancombat.entity.SteelArrowImpactEntity>of(
+                            com.mechaniciancombat.entity.SteelArrowImpactEntity::new, MobCategory.MISC)
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(8).updateInterval(1)
+                    .build(TkGun.id("steel_arrow_impact").toString()));
 
     public static final RegistryObject<SimpleParticleType> HEAT_VENT = particle("heat_vent");
     public static final RegistryObject<SimpleParticleType> ENERGY_CONVERGE = particle("energy_converge");

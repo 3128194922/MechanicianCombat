@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
  * 动能剑：近战型“枪械”。
  *
  * <p>注册为 {@link BowgunItem} 子类以复用枪械状态机、玩家 rig 与第一人称渲染；
- * 右键切换“立场”（不是瞄准/射击），左键走近战输入。
+ * 空格切换“立场”，右键在连段中后段接上游特殊分支，左键走近战输入。
  *
  * <p>注意：本类不走 {@link BowgunItem#use}，否则原版会把右键当成“使用物品”，
  * 产生挥手动作并让 {@code isUsingItem()} 干扰翻滚/移动判定。
@@ -27,7 +27,7 @@ public final class KineticSwordItem extends BowgunItem {
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		// CONSUME 会消费右键（不会落到副手），但 shouldSwing() 为 false，不会播原版挥手。
-		// 立场切换由客户端按右键边沿发送 KineticStancePayload（见 TkGunClient）。
+		// 空格切换立场；右键只作为特殊分支输入，二者都不进入原版使用物品状态。
 		return InteractionResultHolder.consume(stack);
 	}
 

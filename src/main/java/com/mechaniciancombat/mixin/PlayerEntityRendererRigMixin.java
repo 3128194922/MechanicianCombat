@@ -84,6 +84,7 @@ public abstract class PlayerEntityRendererRigMixin {
 	@Inject(method = "<init>(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;Z)V", at = @At("TAIL"))
 	private void tkgun$rememberContext(EntityRendererProvider.Context ctx, boolean slim, CallbackInfo ci) {
 		BowgunRigClient.setContext(ctx);
+		com.mechaniciancombat.client.rig.PlayerLocomotionRigClient.setContext(ctx);
 		com.mechaniciancombat.client.WarBannerHeldRenderer.setContext(ctx);
 		com.mechaniciancombat.client.HunterSpearHeldRenderer.setContext(ctx);
 	}
@@ -92,6 +93,8 @@ public abstract class PlayerEntityRendererRigMixin {
 			at = @At("HEAD"))
 	private void tkgun$renderRig(AbstractClientPlayer player, float yaw, float tickDelta,
 								 PoseStack matrices, MultiBufferSource consumers, int light, CallbackInfo ci) {
+		com.mechaniciancombat.client.rig.PlayerLocomotionRigClient.renderIfActive(
+				player, yaw, tickDelta, matrices, consumers, light);
 		BowgunRigClient.renderIfHolding(player, yaw, tickDelta, matrices, consumers, light);
 		com.mechaniciancombat.client.WarBannerHeldRenderer.renderIfActive(
 				player, yaw, tickDelta, matrices, consumers, light);

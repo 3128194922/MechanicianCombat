@@ -1071,6 +1071,11 @@ public final class BowgunRig implements GeoReplacedEntity {
 			state.getController().transitionLength(0);
 			return play(state, kineticJumpAnimation(entity, entry));
 		}
+		if (entry != null && entry.state == TkGun.State.ROLL && entry.kineticRollCombo) {
+			int step = Math.max(1, Math.min(6, entry.shotIndex));
+			state.getController().transitionLength(0);
+			return play(state, "GS_ATK_" + step);
+		}
 		if (entry != null && entry.state == TkGun.State.MELEE) {
 			if (entry.meleeReturning) {
 				resetKineticRunAnimationBridges();
@@ -1079,6 +1084,9 @@ public final class BowgunRig implements GeoReplacedEntity {
 			String name;
 			if (entry.kineticDraft && !entry.meleeReturning) {
 				name = step == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft";
+			} else if (entry.kineticSwordSpecial > 0 && !entry.meleeReturning) {
+				name = TkGun.kineticSwordSpecialAnimation(
+						Math.max(2, Math.min(4, entry.kineticSwordSpecial)));
 			} else {
 				name = "GS_ATK_" + step + (entry.meleeReturning ? "_back-idle" : "");
 			}

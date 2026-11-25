@@ -237,6 +237,15 @@ public class MoltenTridentEntity extends ThrownTrident {
 					impact.x, impact.y, impact.z, 1,
 					0.0D, 0.0D, 0.0D, 0.0D);
 		}
+		if (isTurretProjectile() && level() instanceof ServerLevel world) {
+			Vec3 impact = result.getLocation();
+			com.mechaniciancombat.entity.SteelArrowImpactEntity effect =
+					new com.mechaniciancombat.entity.SteelArrowImpactEntity(
+							com.mechaniciancombat.registry.ModRegistries.STEEL_ARROW_IMPACT_ENTITY.get(),
+							world);
+			effect.moveTo(impact.x, impact.y, impact.z, 0.0F, 0.0F);
+			world.addFreshEntity(effect);
+		}
 		// 自定义实体类型不满足原版引雷的 direct_attacker=minecraft:trident 条件，这里补上。
 		tkgun$applyChanneling(result.getEntity(), null, getWeaponItem());
 	}

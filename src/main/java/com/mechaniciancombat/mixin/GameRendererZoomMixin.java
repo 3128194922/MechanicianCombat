@@ -34,10 +34,10 @@ public abstract class GameRendererZoomMixin {
 			com.mechaniciancombat.TkGun.LOGGER.info("[tkgun] 放大逐帧探针：帧={} FOV系数={} 返回={}",
 					frame, Math.round(scale * 1000) / 1000.0, Math.round(cir.getReturnValueD() * 100.0) / 100.0);
 		}
-		if (scale < 0.999F) {
-			cir.setReturnValue(cir.getReturnValueD() * (double) scale);
-		}
-		if (changingFov) GunCamera.recordRenderedFov(cir.getReturnValueD());
+		double result = cir.getReturnValueD() * (double) scale;
+		result = com.mechaniciancombat.client.CameraPerspectiveTransition.blendFov(result);
+		cir.setReturnValue(result);
+		if (changingFov) GunCamera.recordRenderedFov(result);
 	}
 
 	private static int frame;

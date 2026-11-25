@@ -56,6 +56,8 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
     private static final Map<Integer, LocatorSample> AIM_POSITIONS = new HashMap<>();
 	/** 灵魂锚锁链起点：动画后的左臂世界坐标。 */
 	private static final Map<Integer, LocatorSample> ARM_LEFT_POSITIONS = new HashMap<>();
+	/** 动力剑特效定位器：`effects` 骨骼动画后的世界坐标。 */
+	private static final Map<Integer, LocatorSample> EFFECTS_POSITIONS = new HashMap<>();
 	private record LocatorSample(Vec3 position, long worldTime) {
 	}
 	/** 弹匣相关骨骼：打空后整组隐藏。 */
@@ -115,6 +117,7 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
         addRenderLayer(new BowgunEffectSkillLayer(this));
 		addRenderLayer(new BowgunCloseCombatEffectLayer(this));
 		addRenderLayer(new KineticSwordEnergyLayer(this));
+		addRenderLayer(new KineticSwordRotateEffectLayer(this));
 		addRenderLayer(new CombatBackpackRigLayer(this));
 		// 玩家本体、皮肤外层、盔甲、披风和 Curios 由 PlayerRenderer 的原版层绘制。
 		// 本 renderer 只输出枪骨架，外部 GeckoLib 盔甲继续走自己的 GeoArmorRenderer。
@@ -161,6 +164,10 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 		Entity renderedEntity = getCurrentEntity();
 		boolean currentFrame = !isReRender && renderedEntity != null;
 		boolean local = currentFrame && renderedEntity == Minecraft.getInstance().player;
+		if (currentFrame) {
+			KineticSwordRotateEffect.apply(bone, renderedEntity,
+					BowgunRig.currentAnimation(), partialTick);
+		}
 		if (currentFrame && KineticSwordEnergyEffect.isEnergyBone(name)) {
 			KineticSwordEnergyEffect.applyVisibility(bone, renderedEntity);
 		}
@@ -381,6 +388,12 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 			ARM_LEFT_POSITIONS.put(renderedEntity.getId(), new LocatorSample(
 					new Vec3(position.x, position.y, position.z), renderedEntity.level().getGameTime()));
 		}
+		if (currentFrame && "effects".equals(name)) {
+			org.joml.Vector3d position = bone.getWorldPosition();
+			EFFECTS_POSITIONS.put(renderedEntity.getId(), new LocatorSample(
+					new Vec3(position.x, position.y, position.z),
+					renderedEntity.level().getGameTime()));
+		}
 		if (chestBobTransform) {
 			poseStack.popPose();
 		}
@@ -414,6 +427,17 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 	public static Vec3 armLeftPosition(int playerId) {
 		Minecraft client = Minecraft.getInstance();
 		LocatorSample sample = ARM_LEFT_POSITIONS.get(playerId);
+		if (client.level == null || sample == null
+				|| Math.abs(client.level.getGameTime() - sample.worldTime()) > 3L) {
+			return null;
+		}
+		return sample.position();
+	}
+
+	/** 动力剑/技能特效定位器；模型最近没有渲染时返回 null。 */
+	public static Vec3 effectsPosition(int playerId) {
+		Minecraft client = Minecraft.getInstance();
+		LocatorSample sample = EFFECTS_POSITIONS.get(playerId);
 		if (client.level == null || sample == null
 				|| Math.abs(client.level.getGameTime() - sample.worldTime()) > 3L) {
 			return null;

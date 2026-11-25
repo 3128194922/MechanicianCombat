@@ -39,12 +39,19 @@ public final class KineticSwordFirstPersonState {
 		long revision = gun == null ? 0L : gun.shotSeq;
 		String name;
 		if (gun != null && (gun.state == TkGun.State.ROLL || gun.state == TkGun.State.ROLL_TO_IDLE)) {
-			// 手持动能剑翻滚：真实翻滚位移，动画用持剑奔跑动作。
-			name = gun.state == TkGun.State.ROLL ? "GS_run" : "idle";
+			// 翻滚连斩：状态保持 ROLL，但第一人称播放六段攻击片段。
+			if (gun.kineticRollCombo && gun.state == TkGun.State.ROLL) {
+				name = "GS_ATK_" + Math.max(1, Math.min(6, gun.shotIndex));
+			} else {
+				name = gun.state == TkGun.State.ROLL ? "GS_run" : "idle";
+			}
 		} else if (gun != null && gun.state == TkGun.State.MELEE) {
 			int step = Math.max(1, Math.min(6, gun.shotIndex));
 			if (gun.kineticDraft) {
 				name = step == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft";
+			} else if (gun.kineticSwordSpecial > 0 && !gun.meleeReturning) {
+				name = TkGun.kineticSwordSpecialAnimation(
+						Math.max(2, Math.min(4, gun.kineticSwordSpecial)));
 			} else {
 				name = "GS_ATK_" + step + (gun.meleeReturning ? "_back-idle" : "");
 			}
@@ -101,6 +108,10 @@ public final class KineticSwordFirstPersonState {
 		if (name.startsWith("GS_ATK_") && gun != null) {
 			if (gun.kineticAccelerationAttack || gun.kineticDraft) {
 				return 1.0D;
+			}
+			if (gun.kineticSwordSpecial > 0) {
+				return TkGun.kineticSwordSpecialTicks(gun.kineticSwordSpecial)
+						/ (double) Math.max(1, gun.total);
 			}
 			if (gun.state == TkGun.State.MELEE && gun.shotIndex >= 2 && gun.shotIndex <= 5) {
 				int baseTicks = TkGun.KINETIC_SWORD_ATTACK_TICKS[gun.shotIndex - 1];

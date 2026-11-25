@@ -10,6 +10,8 @@ tools/cache/
 .idea/
 .mixin.out/
 META-INF/
+!src/main/resources/META-INF/
+!src/main/resources/META-INF/mods.toml
 dist/
 MechanicianCombat.7z
 
