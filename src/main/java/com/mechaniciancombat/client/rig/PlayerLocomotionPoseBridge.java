@@ -37,6 +37,10 @@ public final class PlayerLocomotionPoseBridge implements IAnimation {
     }
 
     public static void register() {
+        // 常态走路/奔跑替换已关闭；隐藏骨架不再向 PlayerAnimator 提交姿势。
+        if (!com.mechaniciancombat.client.PlayerLocomotionAnimation.isEnabled()) {
+            return;
+        }
         if (!ModList.get().isLoaded("playeranimator")) {
             return;
         }

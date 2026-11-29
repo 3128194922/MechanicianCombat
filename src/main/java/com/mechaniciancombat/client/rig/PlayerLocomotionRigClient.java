@@ -44,7 +44,8 @@ public final class PlayerLocomotionRigClient {
     }
 
     public static boolean shouldEvaluate(AbstractClientPlayer player) {
-        return context != null && player != null && player.isAlive()
+        return com.mechaniciancombat.client.PlayerLocomotionAnimation.isEnabled()
+                && context != null && player != null && player.isAlive()
                 && !player.isSpectator() && !player.isCrouching()
                 && !player.isPassenger() && !player.isFallFlying()
                 && !player.isInWater() && !player.isSwimming()

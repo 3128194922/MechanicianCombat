@@ -41,6 +41,9 @@ import java.util.UUID;
  * PlayerAnimator 1.0.2-rc1 only scans the singular resource directory.</p>
  */
 public final class PlayerLocomotionAnimation {
+    /** 关闭常态走路/奔跑/待机替换动画，保留持枪、攻击等战斗动作。 */
+    private static final boolean ENABLED = false;
+
     private static final int LAYER_PRIORITY = 1;
     private static final int LAND_RECOVERY_TICKS = 5;
     private static final ResourceLocation CLIPS =
@@ -74,6 +77,9 @@ public final class PlayerLocomotionAnimation {
     }
 
     public static void register() {
+        if (!ENABLED) {
+            return;
+        }
         if (!ModList.get().isLoaded("playeranimator")) {
             return;
         }
@@ -86,6 +92,9 @@ public final class PlayerLocomotionAnimation {
     }
 
     public static void tick(Minecraft client) {
+        if (!ENABLED) {
+            return;
+        }
         if (!ModList.get().isLoaded("playeranimator")) {
             return;
         }
@@ -152,6 +161,10 @@ public final class PlayerLocomotionAnimation {
                 && !player.onClimbable() && !player.isAutoSpinAttack()
                 && !player.isSleeping() && !player.getAbilities().flying
                 && !player.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION);
+    }
+
+    public static boolean isEnabled() {
+        return ENABLED;
     }
 
     private static void play(int entityId, UUID uuid, State state, String clip,
