@@ -37,8 +37,8 @@ public final class PlayerLocomotionPoseBridge implements IAnimation {
     }
 
     public static void register() {
-        // 常态走路/奔跑替换已关闭；隐藏骨架不再向 PlayerAnimator 提交姿势。
-        if (!com.mechaniciancombat.client.PlayerLocomotionAnimation.isEnabled()) {
+        // 隐藏 GeckoLib 常态骨架已关闭；持枪走路由 PlayerLocomotionAnimation 的 JSON 层提供。
+        if (!com.mechaniciancombat.client.PlayerLocomotionAnimation.isRigEnabled()) {
             return;
         }
         if (!ModList.get().isLoaded("playeranimator")) {

@@ -41,8 +41,10 @@ import java.util.UUID;
  * PlayerAnimator 1.0.2-rc1 only scans the singular resource directory.</p>
  */
 public final class PlayerLocomotionAnimation {
-    /** 关闭常态走路/奔跑/待机替换动画，保留持枪、攻击等战斗动作。 */
-    private static final boolean ENABLED = false;
+    /** 常态走路/奔跑/待机替换动画只在持枪时启用，空手/其他武器保持原版动作。 */
+    private static final boolean ENABLED = true;
+    /** 隐藏 GeckoLib 常态骨架仍关闭；持枪走路由 JSON 动画层补腿/身体。 */
+    private static final boolean RIG_ENABLED = false;
 
     private static final int LAYER_PRIORITY = 1;
     private static final int LAND_RECOVERY_TICKS = 5;
@@ -154,7 +156,8 @@ public final class PlayerLocomotionAnimation {
     }
 
     private static boolean isSupported(AbstractClientPlayer player) {
-        return player.isAlive() && !player.isSpectator()
+        return TkGun.holdingGun(player)
+                && player.isAlive() && !player.isSpectator()
                 && !player.isCrouching() && !player.isPassenger()
                 && !player.isFallFlying() && !player.isInWater()
                 && !player.isSwimming() && !player.isInLava()
@@ -165,6 +168,10 @@ public final class PlayerLocomotionAnimation {
 
     public static boolean isEnabled() {
         return ENABLED;
+    }
+
+    public static boolean isRigEnabled() {
+        return RIG_ENABLED;
     }
 
     private static void play(int entityId, UUID uuid, State state, String clip,
