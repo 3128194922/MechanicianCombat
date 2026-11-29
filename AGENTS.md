@@ -21,6 +21,71 @@
 - 使用 `minecraft-forge` 技能；查询 1.20.1 实际 API，不能套用 NeoForge、1.20.5+ 数据组件或 1.21 网络接口。
 - 遇到不确定且会改变玩法、依赖、兼容性或实施范围的方案，停止相关实施，给用户多个选项；可以继续不依赖该决定的检查和文档工作。
 
+## 上游移植必须保留的本地方案（强制）
+
+从上游 `OrcosD-art/MechanicianCombat`（含 r1055 / r1071 及之后快照）同步代码或资源前，
+先核对本节。以下三块是本地已交付的差异方案：**禁止用上游实现整体覆盖、简化、回退或“顺手统一”**。
+上游存在同名文件时只允许增量合并；冲突时以本地方案为准，并在提交信息和 `docs/PROGRESS.md`
+写明“保留本地实现”及原因。逐项验收不通过时，按“未验证”标注，不得声称移植完成。
+
+### 1. 动力剑当前方案
+
+- 物品链路：`item/KineticSwordItem` 继承 `BowgunItem`，复用枪械状态机、rig 与第一人称链路；
+  右键不进入瞄准。弹药环对动能剑整体关闭（滚轮、中键、F、K、右下角弹药 HUD 均不生效，
+  见 `TkGun.usesAmmoRing`）。
+- 连段：左键 `GS_ATK_1..6` 六段、服务端伤害帧、前冲、连段缓冲、松手后的 `_back-idle` 收势，
+  全部保留；不得用上游新连段表直接替换。
+- 立场与热量：空格发送 `KineticStancePayload` 切换本地立场；开启时伤害改为 `indirectMagic`，
+  热量每秒 +1%、每命中有效实体 +5%、满 100% 强制关闭，关闭后每秒 −1%，右下角复用热量槽；
+  能量面 `KineticSwordEnergy*` 在立场开启期间常亮。
+- 右键：上游特殊分支 `GS_ATK_2-5 / 3-5 / 4-5` 与 `rotate_effect`、专属 spark，
+  只在 ATK1/2/3 中后段按 `kineticSwordSpecialCutTick` 触发；结束后按住左键回 ATK2，否则收势。
+- 翻滚六连斩：Alt/Combat Roll 沿翻滚方向进入六连斩，期间 `state` 保持 `ROLL`；
+  `BowgunRig.pickKineticSword` 必须先判断 `ROLL && kineticRollCombo`，再回退普通 `ROLL -> GS_run`
+  （历史 bug：顺序写反导致连斩播跑步动画）。
+- 动作与资源：保留本地 `GS_ATK_*_draft`、`roll` 等拆分片段和本地
+  `bowgun_rig` / `veritas` 动画表；上游动画 JSON 只增量合并，禁止整文件覆盖。
+- 输入边界：攻击硬直或技能动作期间，只有 `canTriggerDodge` 为真才预转向/发送翻滚方向；
+  翻滚期间不锁 WASD；后滚只位移、不发速度奖励，结束恢复相机朝向。
+
+### 2. 根据 WASD 控制的冲刺/翻滚方向
+
+- 方向来源唯一：`TkGunClient.rollInput` 读取 `keyUp/keyDown/keyLeft/keyRight`，
+  生成 `GunRollPayload(forward, left, yaw)`，yaw 取当前越肩/主相机。
+  禁止改成固定前向、仅 W、或鼠标朝向决定冲刺方向。
+- 按键帧：`SprintDirectionCorrection.alignForRoll` 只把原始 `forwardImpulse/leftImpulse`
+  写回输入，**不提前修改玩家 yaw**；Combat Roll 用原始输入自行旋转。
+  提前掰朝向会造成“后退变前冲、左右翻滚方向错位”。
+- 服务端权威：`TkGunServer.handleRollInput` / `RollDirection.fromInput` 按
+  `forward/left/yaw` 计算翻滚、滑铲和六连斩位移；客户端预测必须与之保持一致。
+- 翻滚后疾跑转向：`SprintDirectionCorrection.correct` + `DodgeSprintControl`
+  只处理“仅按 W 且疾跑”的 A/D ±4°/tick 缓慢转向；`GunClientState.dashing` 的加速窗口内
+  不接管 A/D（否则左右翻滚会被持续拉偏）。
+- 触发方式：`TkGunClient.isRollTriggerTick` 做按下边沿检测；验收时不能用
+  `KeyMapping.setDown(true)` 模拟“按一下”，要发真实 C2S 包或走 `gameMode`。
+
+### 3. 枪口指示器、准心常态显示与腰射
+
+- 枪口指示器：`GunReticle.drawMuzzleReticle` 画的是**实际弹着点圈**
+  （`GunCamera.impactPointForRender`，从枪口沿枪管方向第一个命中点的屏幕投影），不是枪口本身；
+  瞄准时圈收敛到准心，超出枪口左右 25° 扇区时显示左右箭头。
+  保留既有规格：256×256 画布、15×15 单像素白圈、15×15 单像素 X 准心、命中 3px 四向闪光。
+- 准心常态显示：持枪即显示自绘 X 准心和落点圈，不要求瞄准或按右键。
+  `GunCrosshairEvents` 只在 `TkGun.usesAmmoRing`（真枪）时取消原版准心；动能剑保留原版准心。
+  禁止改成“仅瞄准时显示”，也禁止恢复原版准心覆盖自绘准心。
+- 腰射：左键立即 `fireHipImmediately`，不要求右键或进入瞄准；起点用
+  `GunCamera.hipFireOrigin`，方向用 `directionToCrosshair`。
+  **必须先算射线、再掰玩家朝向**，否则子弹会相对指示圈系统性偏左。
+- 腰射参数：`MAG_CAPACITY_HIP`、`HIP_AIM_RAISE_TICKS` / `HIP_AIM_LOWER_TICKS`、
+  `HIP_QUEUE_MAX` 与腰射射击节奏保持不变；`HipFireOrigin` 在奔跑姿态下按枪口前向/侧向偏移
+  预测枪口，不得删除。
+- 枪口表现：`captureMuzzle` 每帧从 `locator` 骨骼取样，`MuzzleGlowParticle` 与枪口火光保留；
+  不要再加白色定位点或每帧调试日志。
+
+每次上游移植后至少验收：动力剑六段、右键特殊段、空格立场与热量、W/A/S/D 四个方向的
+翻滚/冲刺、持枪准心常显与落点圈一致、左键腰射弹道与圈一致。未通过项写入
+`docs/PROGRESS.md` 并标注“未验证”。
+
 ## 身份与目录
 
 - 展示名称：`MechanicianCombat`；模组 ID 与资源命名空间：`tkgun`，保留源项目注册 ID。
