@@ -7,7 +7,7 @@ import com.mechaniciancombat.entity.MoltenTridentEntity;
 import com.mechaniciancombat.item.BackpackUpgradeData;
 import com.mechaniciancombat.item.GunAmmoData;
 import com.mechaniciancombat.item.BackpackPartItem;
-import com.mechaniciancombat.block.BackpackModificationTableBlockEntity;
+import com.mechaniciancombat.block.ArmorDressingStationBlockEntity;
 import com.mechaniciancombat.registry.ModRegistries;
 import com.mechaniciancombat.screen.AmmoStorageScreenHandler;
 import com.mechaniciancombat.screen.BackpackModificationTableScreenHandler;
@@ -1254,7 +1254,7 @@ public final class ProductionWindChargeAcceptanceMod {
     }
 
     private static void verifyModificationTableTag() {
-        var state = ModRegistries.BACKPACK_TABLE_BLOCK.get().defaultBlockState();
+        var state = ModRegistries.ARMOR_DRESSING_STATION_BLOCK.get().defaultBlockState();
         if (!state.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
             throw new AssertionError("backpack modification table is absent from minecraft:mineable/pickaxe after datapack loading");
         }
@@ -1540,9 +1540,9 @@ public final class ProductionWindChargeAcceptanceMod {
         if (!level.getBlockState(tablePos).isAir()) {
             throw new AssertionError("menu validation fixture position is not empty");
         }
-        level.setBlockAndUpdate(tablePos, ModRegistries.BACKPACK_TABLE_BLOCK.get().defaultBlockState());
+        level.setBlockAndUpdate(tablePos, ModRegistries.ARMOR_DRESSING_STATION_BLOCK.get().defaultBlockState());
         if (!(level.getBlockEntity(tablePos)
-                instanceof com.mechaniciancombat.block.BackpackModificationTableBlockEntity)) {
+                instanceof com.mechaniciancombat.block.ArmorDressingStationBlockEntity)) {
             throw new AssertionError("menu validation fixture did not create its table block entity");
         }
         player.setPos(tablePos.getX() + 0.5D, tablePos.getY() + 1.0D, tablePos.getZ() + 0.5D);
@@ -1573,21 +1573,21 @@ public final class ProductionWindChargeAcceptanceMod {
         if (!level.getBlockState(pos).isAir()) {
             throw new AssertionError("modification-table break fixture position is not empty");
         }
-        level.setBlockAndUpdate(pos, ModRegistries.BACKPACK_TABLE_BLOCK.get().defaultBlockState());
-        if (!(level.getBlockEntity(pos) instanceof BackpackModificationTableBlockEntity table)) {
+        level.setBlockAndUpdate(pos, ModRegistries.ARMOR_DRESSING_STATION_BLOCK.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof com.mechaniciancombat.block.ArmorDressingStationBlockEntity table)) {
             throw new AssertionError("modification-table break fixture has no block entity");
         }
-        table.inventory().setItem(BackpackModificationTableBlockEntity.BACKPACK_SLOT,
+        table.backpackInventory().setItem(com.mechaniciancombat.block.BackpackWorkstationStorage.BACKPACK_SLOT,
                 new ItemStack(ModRegistries.COMBAT_BACKPACK.get()));
-        table.inventory().setItem(BackpackModificationTableBlockEntity.PART_SLOT_START,
+        table.backpackInventory().setItem(com.mechaniciancombat.block.BackpackWorkstationStorage.PART_SLOT_START,
                 new ItemStack(ModRegistries.BACKPACK_CORE.get()));
-        table.inventory().setItem(BackpackModificationTableBlockEntity.PART_SLOT_START + 1,
+        table.backpackInventory().setItem(com.mechaniciancombat.block.BackpackWorkstationStorage.PART_SLOT_START + 1,
                 new ItemStack(ModRegistries.PORTABLE_LAUNCHER.get()));
         player.setPos(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
         BackpackModificationTableScreenHandler menu =
                 new BackpackModificationTableScreenHandler(73, player.getInventory(), pos);
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        if (invokeStillValid(menu, player) || !table.inventory().isEmpty()) {
+        if (invokeStillValid(menu, player) || !table.backpackInventory().isEmpty()) {
             throw new AssertionError("destroying the open modification table did not invalidate its menu and clear stored items");
         }
         AABB dropArea = new AABB(pos).inflate(3.0D);

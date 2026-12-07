@@ -32,6 +32,31 @@ public final class MechanicianUndersuitItem extends Item implements ICurioItem {
     }
     public MechanicianUndersuitItem(Properties properties) { super(properties.stacksTo(1)); }
 
+    public static void stripEnchantments(ItemStack stack) {
+        if (stack != null && !stack.isEmpty() && stack.isEnchanted()) {
+            net.minecraft.nbt.CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove("Enchantments");
+                tag.remove("StoredEnchantments");
+            }
+        }
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level,
+                              net.minecraft.world.entity.Entity entity,
+                              int slot, boolean selected) {
+        super.inventoryTick(stack, level, entity, slot, selected);
+        if (!level.isClientSide) {
+            stripEnchantments(stack);
+        }
+    }
+
     public static boolean isEquipped(LivingEntity entity) {
         return CuriosApi.getCuriosInventory(entity).resolve()
                 .map(inventory -> inventory.isEquipped(stack -> stack.getItem() instanceof MechanicianUndersuitItem))
@@ -61,6 +86,13 @@ public final class MechanicianUndersuitItem extends Item implements ICurioItem {
             && isPiece(entity, EquipmentSlot.CHEST, ArmorItem.Type.CHESTPLATE)
             && isPiece(entity, EquipmentSlot.LEGS, ArmorItem.Type.LEGGINGS)
             && isPiece(entity, EquipmentSlot.FEET, ArmorItem.Type.BOOTS);
+    }
+
+    public static boolean isLockedOuterSet(LivingEntity entity) {
+        return isEquipped(entity)
+            && ArmorUpgradeData.isStationLocked(entity.getItemBySlot(EquipmentSlot.CHEST))
+            && ArmorUpgradeData.isStationLocked(entity.getItemBySlot(EquipmentSlot.LEGS))
+            && ArmorUpgradeData.isStationLocked(entity.getItemBySlot(EquipmentSlot.FEET));
     }
 
     private static boolean isPiece(LivingEntity entity, EquipmentSlot slot, ArmorItem.Type type) {

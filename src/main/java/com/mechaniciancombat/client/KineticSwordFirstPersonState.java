@@ -51,7 +51,9 @@ public final class KineticSwordFirstPersonState {
 				name = step == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft";
 			} else if (gun.kineticSwordSpecial > 0 && !gun.meleeReturning) {
 				name = TkGun.kineticSwordSpecialAnimation(
-						Math.max(2, Math.min(4, gun.kineticSwordSpecial)));
+						Math.max(2, Math.min(8, gun.kineticSwordSpecial)));
+			} else if (gun.meleeReturning && gun.kineticSwordSpecial > 0) {
+				name = TkGun.kineticSwordBackIdleAnimation(step, gun.kineticSwordSpecial);
 			} else {
 				name = "GS_ATK_" + step + (gun.meleeReturning ? "_back-idle" : "");
 			}

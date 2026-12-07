@@ -82,7 +82,9 @@ public final class ArmorAbilities {
 				player.getY() + 1.25D,
 				player.getZ() + Math.cos(Math.toRadians(player.getYRot())),
 				10, 0.25D, 0.25D, 0.25D, 0.05D);
-		player.displayClientMessage(Component.translatable("message.tkgun.shield_blocked")
+		player.displayClientMessage(Component.translatable(nextCharges == 0
+						? "message.tkgun.shield_depleted"
+						: "message.tkgun.shield_blocked")
 				.withStyle(ChatFormatting.AQUA), true);
 		event.setCanceled(true);
 		sendSnapshot(player);

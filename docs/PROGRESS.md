@@ -383,3 +383,51 @@
 - `build --offline` 与全部资源/网络契约通过；`runGameTestServer` 构建通过但实际运行 **0 个测试**。未进入客户端世界，动作观感、贴图遮挡、spark 定位、镜头过渡均未验证。
 - 详见 `E:\MinecraftProject\Docs\r1055-r1071-port-2026-11-25.md`；上游动画 JSON 仍未整体覆盖本地拆分片段。
 
+### 2026-11-27：上游 r1235 移植（结构完成，构建通过，实机仅启动验证）
+
+- 上游基线 `719cd31`（Release r1235），用户确认 `1A 2A 3A`：着装台替换两张改装台、动力剑保留本地玩法并增量合并动画、其余玩法跟随上游。
+- 已合并 `bowgun_rig` / `abyssal_ancient_cannon_rig` / `veritas_et_justitia_rig` 的新增与上游改动片段；动力剑动画与 geo 保持本地版本。
+- 新增 `armor_dressing_station` 方块、方块实体、会话服务、客户端 GeckoLib 渲染、`armor_dressing_state` / `armor_dressing_mount` 状态包与注册；旧两张改装台及其资源、战利品表、语言键、挖掘标签已移除。
+- 新增 `ArmorEquipmentTransaction`、护甲 `stationLocked` 标记、着装台头盔折叠同步与两把着装音效常量；底衣继续使用本地 Curios 槽（用户确认）。
+- 新增武器按键提示、弹药环原始输入（键盘/鼠标 Mixin）、玩家默认友方、玩家护甲槽装备守卫。
+- 新增腰射抬枪/收枪过渡：客户端 `HIP_AIM_RAISE/LOWER_TICKS`、服务端举枪完成前拒绝开火、`stand_shooting` 系列片段；`gun_pose` 规则改为 `FIRE/AIM_HOLD` 时按专注态播 `open/close`，bowgun 也纳入枪件姿态控制。
+- 补齐 r1235 其余表现与交互：跳跃背包悬停阻尼/潜行取消、锁定护甲 UI 覆盖层、准星 5 帧纹理与屏幕插值、着装台背包 Curios 绑定、卸除整套按钮、潜行下台。
+- 本地偏差：着装动画通过真实玩家的 PlayerAnimator 层播放，未新增上游 `ArmorDressingPerformerEntity`；锁定护甲 UI 只做淡入，未做淡出关闭。
+- 自动验收（2026-11-27，TestClient + `-Dtkgun.demoTables=1`）：着装 `equipped=true/fullSet=true`、骑乘 `mounted=true/ACTIVE`、护甲界面与背包页均打开、背包槽读到 `combat_backpack`、卸除后 `fullSet=false`。证据：`Docs/Evidence/20261127-mechanician-r1235-station/`。
+- 2026-11-27 修正：着装台曾因 `GeoBlockRenderer#withScale(0.0625)` 被缩得过小；移除后 4 格外截图约 3×3×3 格，尺寸正常。
+- 2026-11-29：着装台移除矿车，改为固定玩家位置；着装期间隐藏真实玩家，由台体人偶 + 玩家头部皮肤演出。恢复旧版程序化枪口指示器并持续显示；移除腰射/移动射击的举枪完成门槛。自动日志：站立/移动腰射 `shotSeq` 均递增。证据：`Docs/Evidence/20261127-mechanician-r1235-station/`。
+- `build`（含资源契约、网络包回环）通过；TestClient 启动并进入 `New World`，日志确认 `tkgun:armor_dressing_station` 注册成功且无 Mixin 崩溃。
+- 仍未移植：着装演出实体与动画、锁定护甲 UI 覆盖层、准星 5 帧重做、腰射抬枪/收枪过渡、跳跃背包悬停。着装台实际交互、菜单与动画表现尚未人工验收。
+
+### 2026-11-29：着装台底衣事务与头盔默认显示修复
+
+- 对照上游 `719cd31`，修正本地 Curios 偏差下的两处事务缺口：
+  - 底衣无法进入可渲染 Curios 槽时，`equipCompleteSet` / `equipAvailableParts` 直接失败，
+    不再继续穿外甲；旧存档的非渲染槽底衣会先迁移到可渲染空槽，失败时保留原槽不丢物品。
+  - `unequipAtStation` 现在同时移除 Curios 底衣并退回背包，避免“外甲已卸、底衣仍在、
+    没有头盔、无法再次着装”的半套状态。
+- `enforceMechanicianArmorRequirement` 的强制卸甲补上 `ArmorEquipmentTransaction`，
+  否则会被装备守卫 Mixin 取消。
+- 头盔缺省改为展开；着装台结束时调用 `openForDressingStation` 展开头盔，客户端在状态包
+  到达前也按展开处理并隐藏第二层头发。折叠仍由 G 键切换。
+- TestClient 自动验收：着装 `fullSet=true`、着装结束截图头盔可见、台上卸除后
+  `fullSet=false`；构建通过。证据：`Docs\Evidence\20261129-mechanician-armor-fix\`。
+- 未覆盖：双人观察者同步、真实 G 键手感、可渲染槽全满的极端库存。
+
+### 2026-12-07：上游 r1421 增量移植（编译与静态契约通过，实机未验）
+
+- 上游基线：`b72fec1`（Release r1421，2026-12-06），上一轮本地基线 `719cd31`（r1235）。
+- 覆盖批次：r1256、r1387、r1400、r1403、r1421。
+- 新增玩法：
+  - 驱雷怒钢：四段雷锤、GH-EX 四阶段蓄力/击飞、雷击溅射、专属第一/第三人称动画与信息 HUD。
+  - 破垒重炮迫击模式：`MORTAR_READY/HOLD/FIRE/OVER`、弹道求解、预览线、8 发弹药空爆与散布。
+  - 通用重炮遣迫胶囊：容器内双向右键绑定、三把重炮变体、召唤天线空投、三变体空降仓、落地冲击与空手取回。
+  - 逐岚之罡 EX：`GS_ATK_6_EX`、`EX2`、`EX3` 与拉取/落地爆发；本地六段、立场/热量和右键特殊分支保留。
+  - 战甲连续减伤：每次有效受击 +8%，上限 64%，5 秒后每 20 tick 衰减一层；战甲无耐久、不可附魔并持续清除附魔。
+- 资源：新增雷锤/空降仓/迫击炮/EX/HUD 模型、动画、贴图、音效；`bowgun_rig` 仅增量合并 `Mortar_*`，`kinetic_sword_rig` 仅增量合并 `GS_ATK_6_EX*`，未覆盖本地拆分动画。
+- 保留本地强制方案：动力剑六段与立场/热量、WASD 翻滚方向、常显准心与腰射先射线后转向均未改写。
+- 未完成/有偏差：`ArmorIntegratedHud`、`HelmetScreenCoverAnimation`、`HudLayoutEditor` 与部分 r1256 着装姿态仍未完整移植；空降仓尾段透明度/喷火层采用简化实现；迫击炮空爆使用本地 8 向射线伤害，未逐类复刻上游弹种。
+- 验证状态：`gradlew build --offline` 通过（37 个静态任务，含资源/网络/注册表契约）；`runGameTestServer` 无 GUI 启动通过，但按仓库现状执行 **0 个** GameTest。未启动 `TestClient` 或 `MinecraftServer` 做玩法验收，所有新增玩法均标注 **未验证**。
+- 部署：`Deploy-Mod.ps1` 已写入开发端与 TestClient，jar 为 `2MechanicianCombat-1.20.1-0.6.0-r1421-porting.jar`，两端 SHA256 `9EA85E1F31F1F6277500500B433147E1E9E813D2742A7A8F4B69D7C23F3B96B0`。
+- GameTest 日志中的旧注册表告警来自历史测试存档仍引用已删除的两张改装台（`armor_modification_table` / `backpack_modification_table`），不是本轮新增类加载失败；测试端新世界无此问题。
+

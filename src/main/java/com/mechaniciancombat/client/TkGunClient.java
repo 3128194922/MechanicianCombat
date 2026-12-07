@@ -46,6 +46,7 @@ public final class TkGunClient {
 	private static boolean attackWasDown = false;
     private static boolean jumpSkillKeyDown = false;
     private static boolean meleeAttackDown = false;
+    private static boolean hammerUseDown = false;
 	private static boolean backpackActionDown = false;
 	/** 背包动作键与翻滚键撞键时只提示一次。 */
 	private static boolean backpackRollConflictLogged = false;
@@ -197,6 +198,33 @@ public final class TkGunClient {
 			// 无法解析时退回默认键
 		}
 		return InputConstants.Type.KEYSYM.getOrCreate(fallback);
+	}
+
+	/**
+	 * Receives the exact GLFW key/mouse press before vanilla input locks run.
+	 * This keeps short presses from being lost while focus or another input
+	 * handler owns the input event.
+	 */
+	public static void handleAmmoRingRawInput(InputConstants.Key pressed) {
+		if (pressed == null || pressed.getValue() < 0) {
+			return;
+		}
+		net.minecraft.client.Minecraft client =
+				net.minecraft.client.Minecraft.getInstance();
+		if (client.player == null || client.screen != null) {
+			return;
+		}
+		InputConstants.Key bound = bindingKey(AMMO_UI_KEY, GLFW.GLFW_KEY_K);
+		if (bound.getType() != pressed.getType()
+				|| bound.getValue() != pressed.getValue()) {
+			return;
+		}
+		if (!TkGun.usesAmmoRing(client.player)) {
+			return;
+		}
+		ClientNetwork.send(
+				new com.mechaniciancombat.net.OpenAmmoStoragePayload());
+		ammoUiKeyDown = true;
 	}
 
 	/** 某个按键绑定当前是否指向指定鼠标键（供中键兼容层判断优先级）。 */
@@ -770,6 +798,8 @@ public final class TkGunClient {
 				com.mechaniciancombat.client.entity.BulletRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.STEEL_ARROW_IMPACT_ENTITY.get(),
 				com.mechaniciancombat.client.entity.SteelArrowImpactEntityRenderer::new);
+		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.FORTRESS_DROP_POD_ENTITY.get(),
+				com.mechaniciancombat.client.entity.FortressDropPodEntityRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.MOLTEN_TRIDENT_ENTITY.get(),
 				com.mechaniciancombat.client.entity.MoltenTridentEntityRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.WIND_CHARGE_ENTITY.get(),
@@ -782,6 +812,9 @@ public final class TkGunClient {
 				com.mechaniciancombat.client.entity.HunterSpearReturnEntityRenderer::new);
 		event.registerEntityRenderer(com.mechaniciancombat.registry.ModRegistries.SOUL_ANCHOR_ENTITY.get(),
 				com.mechaniciancombat.client.entity.SoulAnchorProjectileGeoRenderer::new);
+		event.registerBlockEntityRenderer(
+				com.mechaniciancombat.registry.ModRegistries.ARMOR_DRESSING_STATION_ENTITY.get(),
+				context -> new com.mechaniciancombat.client.ArmorDressingStationRenderer());
 	}
 
 	@net.minecraftforge.eventbus.api.SubscribeEvent
@@ -797,6 +830,10 @@ public final class TkGunClient {
 		event.registerSpriteSet(TkGunParticles.CUTTING_EXPLO, EnergyParticle.CuttingFactory::new);
 		event.registerSpriteSet(TkGunParticles.SONIC_BOOM, EnergyParticle.SonicBoomFactory::new);
         event.registerSpriteSet(TkGunParticles.THUNDER, ThunderParticle.Factory::new);
+		event.registerSpriteSet(TkGunParticles.THUNDER_BIG, ThunderParticle.Factory::new);
+		event.registerSpriteSet(TkGunParticles.THUNDER_BIG_CHARGE, ThunderParticle.Factory::new);
+		event.registerSpriteSet(TkGunParticles.EX_LAUNCH_CONVERGE, EnergyParticle.HitFactory::new);
+		event.registerSpriteSet(TkGunParticles.MORTAR_AIRBURST, EnergyParticle.HitFactory::new);
 		event.registerSpriteSet(TkGunParticles.GRAPESHOT_IMPACT, EnergyParticle.GrapeshotImpactFactory::new);
 		event.registerSpriteSet(TkGunParticles.ROSE_QUARTZ_IMPACT, EnergyParticle.HitFactory::new);
 		event.registerSpriteSet(TkGunParticles.ROSE_QUARTZ_TRAIL, GlowingRoseTrailParticle.Factory::new);
@@ -817,6 +854,8 @@ public final class TkGunClient {
 		event.registerAboveAll("tkgun_reticle", (gui, graphics, partialTick, width, height) -> GunReticle.render(graphics, partialTick));
 		event.registerAboveAll("tkgun_armor_ability", (gui, graphics, partialTick, width, height) ->
 				com.mechaniciancombat.client.ArmorAbilityIconHud.render(graphics));
+		event.registerAboveAll("tkgun_hammer_info", (gui, graphics, partialTick, width, height) ->
+				ThunderHammerInfoHud.render(graphics));
 	}
 
     @net.minecraftforge.eventbus.api.SubscribeEvent
@@ -837,6 +876,15 @@ public final class TkGunClient {
 		com.mechaniciancombat.client.rig.BowgunPlayerAnimatorPose.register();
 		com.mechaniciancombat.client.rig.PlayerLocomotionPoseBridge.register();
 		PlayerLocomotionAnimation.register();
+		ArmorDressingPlayerAnimation.register();
+		ClientNetwork.registerGlobalReceiver(
+				com.mechaniciancombat.net.ArmorDressingStatePayload.ID,
+				(payload, context) -> context.client().execute(
+						() -> ArmorDressingClientState.applyState(payload)));
+		ClientNetwork.registerGlobalReceiver(
+				com.mechaniciancombat.net.ArmorDressingMountPayload.ID,
+				(payload, context) -> context.client().execute(
+						() -> ArmorDressingClientState.applyMount(payload)));
 		SoulAnchorRopeRenderer.register();
 		SoulChainWorldRenderer.register();
 		WarBannerPlayerAnimation.register();
@@ -921,6 +969,8 @@ public final class TkGunClient {
 				SlashHitForegroundRenderer::onRenderLevelStage);
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
 				KineticSwordSparkForegroundRenderer::onRenderLevelStage);
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+				MortarTrajectoryRenderer::onRenderLevelStage);
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, TkGunClient::onRenderTick);
 		TkGun.LOGGER.info("[tkgun] 客户端就绪: GeckoLib 玩家动画 rig");
 	}
@@ -937,7 +987,30 @@ public final class TkGunClient {
 		if (client.level != null && client.player != null) forceOverShoulder(client);
 	}
 
+	private static boolean stationSneakDown;
+
+	/** Sneak once while mounted at the station to step off. */
+	private static void tickStationDismount(Minecraft client) {
+		if (client.player == null) {
+			stationSneakDown = false;
+			return;
+		}
+		boolean down = client.options.keyShift.isDown();
+		if (down && !stationSneakDown) {
+			net.minecraft.core.BlockPos pos =
+					ArmorDressingClientState.mountedStationPos(
+							client.player.getId());
+			if (pos != null) {
+				ClientNetwork.send(
+						new com.mechaniciancombat.net.ArmorDressingDismountPayload(
+								pos));
+			}
+		}
+		stationSneakDown = down;
+	}
+
 	private static void tick(Minecraft client) {
+		tickStationDismount(client);
         MeleeImpactClientState.tick();
         KineticSwordSparkClientState.tick(client);
 		GunClientState.tickAll();
@@ -951,6 +1024,7 @@ public final class TkGunClient {
 		com.mechaniciancombat.client.ArmorAbilityClientState.tick();
 		SoulChainClientState.tick(client.level == null ? 0L : client.level.getGameTime());
 		AmmoSwitchHud.tick(client);
+		ThunderHammerInfoHud.tick(client);
 		ticks++;
 		// 第一次自检可能正好撞在资源重载中间（会误报 0/8），所以隔几秒再打两次
 		if ((ticks == 100 || ticks == 400 || ticks == 1200) && client.getResourceManager() != null) {
@@ -976,6 +1050,7 @@ public final class TkGunClient {
 			backpackActionDown = false;
             jumpSkillKeyDown = false;
             meleeAttackDown = false;
+			hammerUseDown = false;
 			soulAnchorKeyDown = false;
 			soulAnchorSneakDown = false;
 			kineticSwordMoveInput = false;
@@ -1035,6 +1110,21 @@ public final class TkGunClient {
 			}
 		}
 		kineticStanceUseDown = kineticUseDown;
+		// —— 雷锤右键 = GH-EX 蓄力；按下/松开都要上报 ——
+		boolean hammerNow = TkGun.isThunderHammer(client.player);
+		boolean hammerUseDownNow = hammerNow && client.screen == null
+				&& client.options.keyUse.isDown();
+		if (hammerUseDownNow != hammerUseDown) {
+			net.minecraft.world.phys.Vec3 effect =
+					com.mechaniciancombat.client.rig.BowgunRigRenderer
+							.effectsPosition(client.player.getId());
+			if (effect == null) {
+				effect = client.player.getEyePosition();
+			}
+			ClientNetwork.send(new com.mechaniciancombat.net.GunMeleePayload(
+					hammerUseDownNow, false, true, effect.x, effect.y, effect.z));
+			hammerUseDown = hammerUseDownNow;
+		}
         boolean jumpDown = client.screen == null && client.options.keyJump.isDown();
         if (jumpDown && !jumpSkillKeyDown && holdingGunNow
                 && (client.player.getMainHandItem().is(com.mechaniciancombat.registry.ModRegistries.BOWGUN.get())
@@ -1225,7 +1315,7 @@ public final class TkGunClient {
 			boolean noScreen = client.screen == null;
 			if (holding && noScreen && !hipFireInterrupted) {
                 GunClientState.Entry meleeState = GunClientState.get(client.player.getId());
-                if (TkGun.isKineticSword(client.player)) {
+                if (TkGun.isKineticSword(client.player) || TkGun.isThunderHammer(client.player)) {
                     boolean movingForward = client.options.keyUp.isDown()
                             && (TkGunClient.isMoving(client.player.getId())
                             || Math.abs(client.player.zza) > .01F);
@@ -1299,12 +1389,14 @@ public final class TkGunClient {
 		boolean down = client.screen == null && client.options.keySprint.isDown();
 		boolean sneakDown = client.screen == null && client.options.keyShift.isDown();
 		boolean sprintingBeforeAnchor = down && client.player.isSprinting();
+		boolean anchorOwnsSprint = SoulAnchorSprintControl.ownsSprint(down,
+				sprintingBeforeAnchor, SoulAnchorSkillClientState.ready(client.player.getId()));
 		if (sneakDown && !soulAnchorSneakDown
 				&& SoulAnchorSkillClientState.cancelable(client.player.getId())) {
 			ClientNetwork.send(new com.mechaniciancombat.net.SoulAnchorInputPayload(false, true, false));
 		}
 		soulAnchorSneakDown = sneakDown;
-		if (sprintingBeforeAnchor) {
+		if (anchorOwnsSprint) {
 			client.player.setSprinting(false);
 		}
 		if (down != soulAnchorKeyDown) {

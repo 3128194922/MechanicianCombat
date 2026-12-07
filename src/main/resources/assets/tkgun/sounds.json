@@ -358,5 +358,133 @@
         "stream": false
       }
     ]
+  },
+  "armor_dressing_charge": {
+    "sounds": [
+      {
+        "name": "tkgun:armor_dressing_charge",
+        "stream": false
+      }
+    ]
+  },
+  "armor_dressing_bolt": {
+    "sounds": [
+      {
+        "name": "tkgun:armor_dressing_bolt",
+        "stream": false
+      }
+    ]
+  },
+  "hammer_hit": {
+    "sounds": [
+      {
+        "name": "tkgun:hammer_hit",
+        "stream": false
+      }
+    ]
+  },
+  "drop_pod_drilling": {
+    "sounds": [
+      {
+        "name": "tkgun:drop_pod_drilling",
+        "stream": false
+      }
+    ]
+  },
+  "drop_pod_rocket_1": {
+    "sounds": [
+      {
+        "name": "tkgun:drop_pod_rocket_1",
+        "stream": false
+      }
+    ]
+  },
+  "drop_pod_rocket_2": {
+    "sounds": [
+      {
+        "name": "tkgun:drop_pod_rocket_2",
+        "stream": false
+      }
+    ]
+  },
+  "breeze_idle_air4": {
+    "sounds": [
+      {
+        "name": "tkgun:breeze_idle_air4",
+        "stream": false
+      }
+    ]
+  },
+  "breeze_wind_burst2": {
+    "sounds": [
+      {
+        "name": "tkgun:breeze_wind_burst2",
+        "stream": false
+      }
+    ]
+  },
+  "hit": {
+    "sounds": [
+      {
+        "name": "tkgun:hit",
+        "stream": false
+      }
+    ]
+  },
+  "smash_air2": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_air2",
+        "stream": false
+      }
+    ]
+  },
+  "smash_air3": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_air3",
+        "stream": false
+      }
+    ]
+  },
+  "smash_ground1": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_ground1",
+        "stream": false
+      }
+    ]
+  },
+  "smash_ground_heavy": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_ground_heavy",
+        "stream": false
+      }
+    ]
+  },
+  "magic_wind_1": {
+    "sounds": [
+      {
+        "name": "tkgun:magic_wind_1",
+        "stream": false
+      }
+    ]
+  },
+  "veritas_focus_empty": {
+    "sounds": [
+      {
+        "name": "tkgun:veritas_focus_empty",
+        "stream": false
+      }
+    ]
+  },
+  "backpack_lock_on": {
+    "sounds": [
+      {
+        "name": "tkgun:backpack_lock_on",
+        "stream": false
+      }
+    ]
   }
 }

@@ -1,8 +1,6 @@
 package com.mechaniciancombat.registry;
 
 import com.mechaniciancombat.TkGun;
-import com.mechaniciancombat.block.BackpackModificationTableBlock;
-import com.mechaniciancombat.block.BackpackModificationTableBlockEntity;
 import com.mechaniciancombat.entity.BoltProjectileEntity;
 import com.mechaniciancombat.entity.BulletEntity;
 import com.mechaniciancombat.entity.MoltenTridentEntity;
@@ -51,21 +49,18 @@ public final class ModRegistries {
     public static final DeferredRegister<ParticleType<?>> PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, TkGun.MOD_ID);
 
-    public static final RegistryObject<Block> BACKPACK_TABLE_BLOCK = BLOCKS.register(
-            "backpack_modification_table", () -> new BackpackModificationTableBlock(
-                    BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.5F)
-                            .requiresCorrectToolForDrops().sound(SoundType.STONE)));
-    public static final RegistryObject<BlockItem> BACKPACK_TABLE_ITEM = ITEMS.register(
-            "backpack_modification_table", () -> new BlockItem(BACKPACK_TABLE_BLOCK.get(), new Item.Properties()));
-    public static final RegistryObject<BlockEntityType<BackpackModificationTableBlockEntity>> BACKPACK_TABLE_ENTITY =
-            BLOCK_ENTITIES.register("backpack_modification_table", () -> BlockEntityType.Builder.of(
-                    BackpackModificationTableBlockEntity::new, BACKPACK_TABLE_BLOCK.get()).build(null));
-    public static final RegistryObject<Block> ARMOR_TABLE_BLOCK = BLOCKS.register(
-            "armor_modification_table", () -> new com.mechaniciancombat.block.ArmorModificationTableBlock(
-                    BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.5F)
-                            .requiresCorrectToolForDrops().sound(SoundType.STONE)));
-    public static final RegistryObject<BlockItem> ARMOR_TABLE_ITEM = ITEMS.register(
-            "armor_modification_table", () -> new BlockItem(ARMOR_TABLE_BLOCK.get(), new Item.Properties()));
+    public static final RegistryObject<Block> ARMOR_DRESSING_STATION_BLOCK = BLOCKS.register(
+            "armor_dressing_station", () -> new com.mechaniciancombat.block.ArmorDressingStationBlock(
+                    BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F)
+                            .requiresCorrectToolForDrops().sound(SoundType.METAL).noOcclusion()));
+    public static final RegistryObject<BlockItem> ARMOR_DRESSING_STATION_ITEM = ITEMS.register(
+            "armor_dressing_station", () -> new BlockItem(ARMOR_DRESSING_STATION_BLOCK.get(),
+                    new Item.Properties()));
+    public static final RegistryObject<BlockEntityType<com.mechaniciancombat.block.ArmorDressingStationBlockEntity>>
+            ARMOR_DRESSING_STATION_ENTITY = BLOCK_ENTITIES.register("armor_dressing_station",
+                    () -> BlockEntityType.Builder.of(
+                            com.mechaniciancombat.block.ArmorDressingStationBlockEntity::new,
+                            ARMOR_DRESSING_STATION_BLOCK.get()).build(null));
     public static final RegistryObject<net.minecraft.world.inventory.MenuType<BackpackModificationTableScreenHandler>>
             BACKPACK_TABLE_MENU = MENUS.register("backpack_modification_table",
                     () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -156,11 +151,22 @@ public final class ModRegistries {
     /** 动能剑：近战型“枪械”，复用枪械状态机与第一人称渲染。 */
     public static final RegistryObject<Item> KINETIC_SWORD = ITEMS.register("kinetic_sword",
             () -> new com.mechaniciancombat.item.KineticSwordItem(new Item.Properties().stacksTo(1)));
+    /** 驱雷怒钢：四段锤击 + GH-EX。 */
+    public static final RegistryObject<Item> THUNDER_HAMMER = ITEMS.register("thunder_hammer",
+            () -> new com.mechaniciancombat.item.ThunderHammerItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> FORTRESS_DISPATCH_CAPSULE = ITEMS.register(
+            "fortress_dispatch_capsule",
+            () -> new BackpackPartItem(BackpackPartItem.Kind.FORTRESS_CAPSULE,
+                    new Item.Properties().stacksTo(1)));
     /** 灵魂锚 / 动能剑的第一人称隐藏控制器物品。 */
     public static final RegistryObject<Item> SOUL_ANCHOR_FPA_MODEL = ITEMS.register("soul_anchor_fpa_model",
             () -> new com.mechaniciancombat.item.SoulAnchorFpaItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> KINETIC_SWORD_FPA_MODEL = ITEMS.register("kinetic_sword_fpa_model",
             () -> new com.mechaniciancombat.item.KineticSwordFpaItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> THUNDER_HAMMER_FPA_MODEL = ITEMS.register(
+            "thunder_hammer_fpa_model",
+            () -> new com.mechaniciancombat.item.ThunderHammerFpaItem(
+                    new Item.Properties().stacksTo(1)));
     /** 战旗施法第一人称的隐藏控制器物品。 */
     public static final RegistryObject<Item> WAR_BANNER_FPA_MODEL = ITEMS.register("war_banner_fpa_model",
             () -> new com.mechaniciancombat.item.WarBannerFpaItem(new Item.Properties().stacksTo(1)));
@@ -210,12 +216,12 @@ public final class ModRegistries {
             () -> CreativeModeTab.builder().title(Component.translatable("itemGroup.tkgun"))
                     .icon(() -> new ItemStack(TAB_ICON.get()))
                     .displayItems((parameters, output) -> {
-                        output.accept(BACKPACK_TABLE_ITEM.get());
-                        output.accept(ARMOR_TABLE_ITEM.get());
+                        output.accept(ARMOR_DRESSING_STATION_ITEM.get());
                         output.accept(BOWGUN.get());
                         output.accept(ABYSSAL_ANCIENT_CANNON.get());
                         output.accept(VERITAS_ET_JUSTITIA.get());
                         output.accept(KINETIC_SWORD.get());
+                        output.accept(THUNDER_HAMMER.get());
                         output.accept(MECHANICIAN_UNDERSUIT.get());
                         output.accept(MECHANICIAN_CHESTPLATE.get());
                         output.accept(MECHANICIAN_LEGGINGS.get());
@@ -231,6 +237,7 @@ public final class ModRegistries {
                         output.accept(JUMP_BACKPACK_THRUSTER.get());
                         output.accept(MISSILE_BOX.get());
                         output.accept(GOLEM_DISPATCH_CAPSULE.get());
+                        output.accept(FORTRESS_DISPATCH_CAPSULE.get());
                         output.accept(HUNTER_SPEAR.get());
                         output.accept(UNDYING_TOTEM_PART.get());
                         output.accept(PAULDRON_LEFT.get());
@@ -299,6 +306,15 @@ public final class ModRegistries {
                     .sized(0.25F, 0.25F)
                     .clientTrackingRange(8).updateInterval(1)
                     .build(TkGun.id("steel_arrow_impact").toString()));
+    /** 破垒重炮空降仓（r1391/r1421）。 */
+    public static final RegistryObject<net.minecraft.world.entity.EntityType<com.mechaniciancombat.entity.FortressDropPodEntity>> FORTRESS_DROP_POD_ENTITY =
+            ENTITIES.register("fortress_drop_pod", () -> EntityType.Builder
+                    .<com.mechaniciancombat.entity.FortressDropPodEntity>of(
+                            com.mechaniciancombat.entity.FortressDropPodEntity::new,
+                            MobCategory.MISC)
+                    .sized(2.5F, 4.0F).fireImmune()
+                    .clientTrackingRange(12).updateInterval(1)
+                    .build(TkGun.id("fortress_drop_pod").toString()));
 
     public static final RegistryObject<SimpleParticleType> HEAT_VENT = particle("heat_vent");
     public static final RegistryObject<SimpleParticleType> ENERGY_CONVERGE = particle("energy_converge");
@@ -308,6 +324,10 @@ public final class ModRegistries {
     public static final RegistryObject<SimpleParticleType> CUTTING_EXPLO = particle("cutting_explo");
     public static final RegistryObject<SimpleParticleType> SONIC_BOOM = particle("sonic_boom");
     public static final RegistryObject<SimpleParticleType> THUNDER = particle("thunder");
+    public static final RegistryObject<SimpleParticleType> THUNDER_BIG = particle("thunder_big");
+    public static final RegistryObject<SimpleParticleType> THUNDER_BIG_CHARGE = particle("thunder_big_charge");
+    public static final RegistryObject<SimpleParticleType> EX_LAUNCH_CONVERGE = particle("ex_launch_converge");
+    public static final RegistryObject<SimpleParticleType> MORTAR_AIRBURST = particle("mortar_airburst");
     public static final RegistryObject<SimpleParticleType> GRAPESHOT_IMPACT = particle("grapeshot_impact");
     public static final RegistryObject<SimpleParticleType> ROSE_QUARTZ_IMPACT = particle("rose_quartz_explo");
     public static final RegistryObject<SimpleParticleType> ROSE_QUARTZ_TRAIL = particle("rose_quartz_trail");

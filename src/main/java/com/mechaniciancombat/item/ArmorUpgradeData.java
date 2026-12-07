@@ -22,6 +22,7 @@ public final class ArmorUpgradeData {
 	private static final String HELMET_TRANSITION_STARTED = "tkgun_helmet_transition_started";
 	private static final String HELMET_TRANSITION_DURATION = "tkgun_helmet_transition_duration";
 	private static final String PART_STACKS = "tkgun_armor_part_stacks";
+	private static final String STATION_LOCKED = "tkgun_station_locked";
 
 	private ArmorUpgradeData() {
 	}
@@ -29,6 +30,36 @@ public final class ArmorUpgradeData {
 	public static ItemStack equippedChestplate(Player player) {
 		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
 		return isChestplate(chest) ? chest : ItemStack.EMPTY;
+	}
+
+	public static boolean isStationLocked(ItemStack stack) {
+		return stack != null && !stack.isEmpty()
+				&& StackNbt.copy(stack).getBoolean(STATION_LOCKED);
+	}
+
+	public static void setStationLocked(ItemStack stack, boolean locked) {
+		if (stack == null || stack.isEmpty()) {
+			return;
+		}
+		StackNbt.update(stack, tag -> {
+			if (locked) {
+				tag.putBoolean(STATION_LOCKED, true);
+			} else {
+				tag.remove(STATION_LOCKED);
+			}
+		});
+	}
+
+	/** Clears the fold state when the chestplate leaves the equipped set. */
+	public static void clearHelmetTransition(ItemStack chest) {
+		if (!isChestplate(chest)) {
+			return;
+		}
+		StackNbt.update(chest, tag -> {
+			tag.remove(HELMET_EXPANDED);
+			tag.remove(HELMET_TRANSITION_STARTED);
+			tag.remove(HELMET_TRANSITION_DURATION);
+		});
 	}
 
 	public static boolean isChestplate(ItemStack stack) {
@@ -143,7 +174,12 @@ public final class ArmorUpgradeData {
 	}
 
 	public static boolean helmetExpanded(ItemStack chest) {
-		return isChestplate(chest) && StackNbt.copy(chest).getBoolean(HELMET_EXPANDED);
+		if (!isChestplate(chest)) {
+			return false;
+		}
+		CompoundTag data = StackNbt.copy(chest);
+		return !data.contains(HELMET_EXPANDED)
+				|| data.getBoolean(HELMET_EXPANDED);
 	}
 
 	public static long helmetTransitionStarted(ItemStack chest) {

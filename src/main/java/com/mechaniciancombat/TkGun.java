@@ -17,7 +17,7 @@ public final class TkGun {
 	 * <p>为什么要它：进服日志里打出来，"是不是还在跑旧 jar / 客户端服务端是不是同一份"一眼就知道
 	 * （2026-10-17 排查时吃过一次亏：所有版本的启动日志长得一模一样）。
 	 */
-	public static final String BUILD = "r994-forge-port";
+	public static final String BUILD = "r1421-forge-port";
 	/** Shared gain for backpack animation and target-mark feedback sounds. */
 	public static final float BACKPACK_SOUND_VOLUME = 0.5F;
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -56,11 +56,60 @@ public final class TkGun {
 		 */
 		AIM_ROLL(14),
 		/** 翻滚结束、玩家没有继续移动：播作者的 `roll_to_idle` 过渡，再回 IDLE。 */
-		ROLL_TO_IDLE(15), MELEE(16), SKILL_JUMP(17), FORTRESS_SKILL_LOAD(18), FORTRESS_SKILL_READY_GATHER(19), FORTRESS_SKILL_GATHER(20), FORTRESS_SKILL_HIT(21), FALL_ATTACK(22), FALL_ATTACK_RECOVERY(23);
+		ROLL_TO_IDLE(15), MELEE(16), SKILL_JUMP(17), FORTRESS_SKILL_LOAD(18), FORTRESS_SKILL_READY_GATHER(19), FORTRESS_SKILL_GATHER(20), FORTRESS_SKILL_HIT(21), FALL_ATTACK(22), FALL_ATTACK_RECOVERY(23),
+		/** 破垒重炮迫击炮模式（上游 r1421）。保留 18-21 旧技能 ID 以兼容本地逻辑。 */
+		MORTAR_READY(24), MORTAR_HOLD(25), MORTAR_FIRE(26), MORTAR_OVER(27),
+		/** 专注翻滚落地后进入奔跑的过门动画（上游 r1256）。 */
+		ROLL_TO_RUN(28);
 
 		public static boolean isAiming(State s) {
 			return s == AIM || s == AIM_FAST || s == AIM_ROLL || s == AIM_SLIDE
 					|| s == AIM_HOLD;
+		}
+
+		public boolean isRolling() {
+			return this == ROLL || this == ROLL_TO_IDLE || this == ROLL_TO_RUN;
+		}
+
+		public boolean isSliding() {
+			return this == SLIDE || this == SLIDE_READY;
+		}
+
+		public boolean isDodgeMotion() {
+			return isRolling() || isSliding();
+		}
+
+		public boolean isMortar() {
+			return this == MORTAR_READY || this == MORTAR_HOLD
+					|| this == MORTAR_FIRE || this == MORTAR_OVER;
+		}
+
+		public boolean isSkillAirborne() {
+			return this == SKILL_JUMP || this == FALL_ATTACK
+					|| this == FALL_ATTACK_RECOVERY;
+		}
+
+		public boolean isFullBodyClip() {
+			return isDodgeMotion() || isSkillAirborne() || isMortar()
+					|| this == OVERHEAT || this == OVER || this == INSPECT;
+		}
+
+		public boolean blocksFire() {
+			return isDodgeMotion() || isSkillAirborne()
+					|| this == MORTAR_READY || this == MORTAR_FIRE
+					|| this == MORTAR_OVER || this == OVERHEAT
+					|| this == RELOAD || this == OVER || this == MELEE;
+		}
+
+		public boolean blocksReload() {
+			return isDodgeMotion() || isSkillAirborne() || isMortar()
+					|| this == MELEE;
+		}
+
+		public boolean blocksAimInput() {
+			return isDodgeMotion() || isSkillAirborne() || isMortar()
+					|| this == OVERHEAT || this == OVER || this == INSPECT
+					|| this == MELEE;
 		}
 
 		public final byte id;
@@ -136,6 +185,9 @@ public final class TkGun {
 	public static final int JUMP_BACKPACK_ENERGY_EMPTY_RECOVERY_TICKS = 5;
 	public static final double JUMP_BACKPACK_BOOST_RISE = 0.15D;
 	public static final double JUMP_BACKPACK_FORWARD_SPEED = 0.75D;
+	public static final double JUMP_BACKPACK_HOVER_DRAG = 0.88D;
+	public static final double JUMP_BACKPACK_HOVER_STOP_SPEED = 0.03D;
+	public static final double JUMP_BACKPACK_HOVER_DESCENT_SPEED = 0.04D;
 	public static final double JUMP_BACKPACK_MIN_START_RISE = 0.5D;
 	public static final double JUMP_BACKPACK_MAX_HEIGHT = 6.0D;
 	// ---- 动能剑（r955/r984/r993）----
@@ -202,19 +254,202 @@ public final class TkGun {
 	}
 
 	public static int kineticSwordSpecialTicks(int startStep) {
+		if (startStep == KINETIC_SWORD_SPECIAL_EX) {
+			return KINETIC_SWORD_EX_TICKS;
+		}
+		if (startStep == KINETIC_SWORD_SPECIAL_EX2) {
+			return KINETIC_SWORD_EX2_TICKS;
+		}
+		if (startStep == KINETIC_SWORD_SPECIAL_EX3) {
+			return KINETIC_SWORD_EX3_MAX_TICKS;
+		}
 		return KINETIC_SWORD_SPECIAL_ATTACK_TICKS[
 				Math.max(0, Math.min(KINETIC_SWORD_SPECIAL_ATTACK_TICKS.length - 1,
 						startStep - 2))];
 	}
 
 	public static int[] kineticSwordSpecialDamageTicks(int startStep) {
+		if (startStep == KINETIC_SWORD_SPECIAL_EX) {
+			return KINETIC_SWORD_EX_DAMAGE_TICKS;
+		}
+		if (startStep == KINETIC_SWORD_SPECIAL_EX2
+				|| startStep == KINETIC_SWORD_SPECIAL_EX3) {
+			return KINETIC_SWORD_EMPTY_DAMAGE_TICKS;
+		}
 		return KINETIC_SWORD_SPECIAL_DAMAGE_TICKS[
 				Math.max(0, Math.min(KINETIC_SWORD_SPECIAL_DAMAGE_TICKS.length - 1,
 						startStep - 2))];
 	}
 
 	public static String kineticSwordSpecialAnimation(int startStep) {
+		if (startStep == KINETIC_SWORD_SPECIAL_EX) {
+			return "GS_ATK_6_EX";
+		}
+		if (startStep == KINETIC_SWORD_SPECIAL_EX2) {
+			return "GS_ATK_6_EX2";
+		}
+		if (startStep == KINETIC_SWORD_SPECIAL_EX3) {
+			return "GS_ATK_6_EX3";
+		}
 		return "GS_ATK_" + startStep + "-5";
+	}
+
+	public static String kineticSwordBackIdleAnimation(int step, int special) {
+		if (special == KINETIC_SWORD_SPECIAL_EX3) {
+			return "GS_ATK_6_EX3_back-idle";
+		}
+		return "GS_ATK_" + Math.max(1, Math.min(6, step)) + "_back-idle";
+	}
+
+	// ---- 逐岚之罡 EX（上游 r1421）----
+	public static final int KINETIC_SWORD_SPECIAL_EX = 6;
+	public static final int KINETIC_SWORD_SPECIAL_EX2 = 7;
+	public static final int KINETIC_SWORD_SPECIAL_EX3 = 8;
+	public static final int KINETIC_SWORD_EX_TAKEOFF_TICK =
+			(int) Math.ceil(0.125D * 20.0D);
+	public static final int KINETIC_SWORD_EX_TOP_TICK =
+			(int) Math.ceil(0.625D * 20.0D);
+	public static final int KINETIC_SWORD_EX_ANIM_TICKS = 20;
+	public static final double KINETIC_SWORD_EX_HIT_ANIM_SPEED = 1.25D;
+	public static final int KINETIC_SWORD_EX_HIT_ANIM_TICKS = 16;
+	public static final int KINETIC_SWORD_EX_TICKS = 60;
+	public static final int KINETIC_SWORD_EX2_TICKS = 5;
+	public static final int KINETIC_SWORD_EX3_TICKS = 8;
+	public static final int KINETIC_SWORD_EX3_MAX_TICKS = 80;
+	public static final int KINETIC_SWORD_EX3_BACK_IDLE_TICKS = 10;
+	public static final float KINETIC_SWORD_EX3_DAMAGE = 20.0F;
+	public static final double KINETIC_SWORD_EX3_LAUNCH_VERTICAL_SPEED = 1.007461D;
+	public static final double KINETIC_SWORD_EX3_INITIAL_FALL_SPEED = 0.85D;
+	public static final double KINETIC_SWORD_EX3_FALL_ACCEL = 0.35D;
+	public static final double KINETIC_SWORD_EX3_MAX_FALL_SPEED = 2.4D;
+	public static final double KINETIC_SWORD_EX_INITIAL_VERTICAL_SPEED = 0.56249D;
+	public static final double KINETIC_SWORD_EX_GRAVITY_MULTIPLIER = -0.35907D;
+	public static final double KINETIC_SWORD_EX_MULTI_PULL_GRAVITY_MULTIPLIER = -0.57449D;
+	public static final double KINETIC_SWORD_EX_RADIUS = 9.0D;
+	private static final int[] KINETIC_SWORD_EX_DAMAGE_TICKS = {3};
+	private static final int[] KINETIC_SWORD_EMPTY_DAMAGE_TICKS = {};
+
+	// ---- 驱雷怒钢 / 雷锤（上游 r1387）----
+	public static final int[][] THUNDER_HAMMER_DAMAGE_TICKS = {
+			{8}, {7}, {9}, {1, 9}
+	};
+	public static final int[] THUNDER_HAMMER_ATTACK_TICKS = {15, 18, 15, 15};
+	public static final int[] THUNDER_HAMMER_BACK_IDLE_TICKS = {10, 10, 10, 8};
+	public static final int[] THUNDER_HAMMER_ATTACK_RANGES = {3, 3, 3, 3};
+	public static final double[] THUNDER_HAMMER_ATTACK_DISTANCES = {1.0D, 0.0D, 4.0D, 0.0D};
+	public static final double THUNDER_HAMMER_ATTACK_HALF_WIDTH = 1.5D;
+	public static final double THUNDER_HAMMER_ATTACK_HALF_HEIGHT = 1.0D;
+	public static final double THUNDER_HAMMER_CONTROLLED_FRICTION = 0.91D;
+	public static final double THUNDER_HAMMER_BURST_RADIUS = 2.0D;
+	public static final double THUNDER_HAMMER_BURST_CHANCE = 0.5D;
+	public static final double THUNDER_HAMMER_KILL_CHAIN_RADIUS = 9.0D;
+	public static final float THUNDER_HAMMER_DAMAGE = 9.0F;
+	public static final int THUNDER_HAMMER_EX_STAGE2_TICK = 10;
+	public static final int THUNDER_HAMMER_EX_STAGE3_TICK = 20;
+	public static final int THUNDER_HAMMER_EX_STAGE4_TICK = 30;
+	public static final int THUNDER_HAMMER_EX_AUTO_RELEASE_TICKS = 40;
+	public static final float THUNDER_HAMMER_EX_FULL_CHARGE_DAMAGE_BONUS = 10.0F;
+	public static final int THUNDER_HAMMER_EX_HOLD_TICKS = 100;
+	public static final int THUNDER_HAMMER_EX_STAGE12_HIT_TICK = 4;
+	public static final int THUNDER_HAMMER_EX_STAGE34_HIT_TICK = 5;
+	public static final int THUNDER_HAMMER_EX_STAGE12_TICKS = 16;
+	public static final int THUNDER_HAMMER_EX_STAGE34_TICKS = 17;
+	public static final int THUNDER_HAMMER_EX_RETURN_TICKS = 10;
+	public static final int THUNDER_HAMMER_EX_LAUNCH_TICKS = 12;
+	public static final double THUNDER_HAMMER_EX_LAUNCH_DISTANCE = 20.0D;
+	public static final double THUNDER_HAMMER_EX_STAGE1_LAUNCH_DISTANCE = 10.0D;
+	public static final double THUNDER_HAMMER_EX_SWEEP_RADIUS = 2.0D;
+	public static final double THUNDER_HAMMER_EX_STAGE34_HALF_SIZE = 3.0D;
+	public static final float THUNDER_HAMMER_EX_STAGE12_DAMAGE = 40.0F;
+	public static final float THUNDER_HAMMER_EX_STAGE1_DAMAGE = 20.0F;
+	public static final float THUNDER_HAMMER_EX_STAGE3_DAMAGE = 40.0F;
+	public static final float THUNDER_HAMMER_EX_STAGE4_DAMAGE = 60.0F;
+	public static final float THUNDER_HAMMER_EX_SWEEP_DAMAGE = 40.0F;
+	public static final int THUNDER_HAMMER_EX_STAGE1_COOLDOWN_TICKS = 60;
+	public static final float MELEE_ATTACK_TURN_DEG_PER_TICK = 6.0F;
+	public static final float THUNDER_HAMMER_EX_AIM_TURN_DEG_PER_TICK =
+			MELEE_ATTACK_TURN_DEG_PER_TICK;
+
+	// ---- 破垒重炮迫击炮（上游 r1421）----
+	public static final int MORTAR_AMMO_COST = 8;
+	public static final double MORTAR_AIRBURST_HEIGHT = 10.0D;
+	public static final double MORTAR_SCATTER_CONE_HALF_DEG = 22.5D;
+	public static final float MORTAR_TURN_DEG_PER_TICK = 8.0F;
+	public static final int MORTAR_READY_TICKS = (int) Math.ceil(0.625D * 20.0D);
+	public static final int MORTAR_HOLD_TICKS = 600;
+	public static final int MORTAR_FIRE_TICKS = (int) Math.ceil(0.375D * 20.0D);
+	public static final int MORTAR_FIRE_SHOT_TICK = 1;
+	public static final int MORTAR_OVER_TICKS = (int) Math.ceil(0.5D * 20.0D);
+	public static final int[] MORTAR_READY_SOUND_TICKS = {0, 7, 8};
+	public static final String[] MORTAR_READY_SOUND_KEYS = {
+			"double_axe_swing01", "mag", "double_axe_swing01"
+	};
+	public static final int[] MORTAR_FIRE_SOUND_TICKS = {1};
+	public static final String[] MORTAR_FIRE_SOUND_KEYS = {"gunshot3"};
+	public static final int[] MORTAR_OVER_SOUND_TICKS = {5, 8};
+	public static final String[] MORTAR_OVER_SOUND_KEYS = {"reload", "reload2"};
+
+	public static final int[] KINETIC_SWORD_SPECIAL_DAMAGE_TICKS_EX = {4, 10, 14, 19};
+
+	public static int thunderHammerAttackTicks(int combo) {
+		return THUNDER_HAMMER_ATTACK_TICKS[
+				Math.max(0, Math.min(THUNDER_HAMMER_ATTACK_TICKS.length - 1, combo - 1))];
+	}
+
+	public static int thunderHammerBackIdleTicks(int combo) {
+		return THUNDER_HAMMER_BACK_IDLE_TICKS[
+				Math.max(0, Math.min(THUNDER_HAMMER_BACK_IDLE_TICKS.length - 1, combo - 1))];
+	}
+
+	public static int thunderHammerAttackRange(int combo) {
+		return THUNDER_HAMMER_ATTACK_RANGES[
+				Math.max(0, Math.min(THUNDER_HAMMER_ATTACK_RANGES.length - 1, combo - 1))];
+	}
+
+	public static double thunderHammerAttackDistance(int combo) {
+		return THUNDER_HAMMER_ATTACK_DISTANCES[
+				Math.max(0, Math.min(THUNDER_HAMMER_ATTACK_DISTANCES.length - 1, combo - 1))];
+	}
+
+	public static int thunderHammerExStage(int elapsedTicks) {
+		if (elapsedTicks < THUNDER_HAMMER_EX_STAGE2_TICK) {
+			return 1;
+		}
+		if (elapsedTicks < THUNDER_HAMMER_EX_STAGE3_TICK) {
+			return 2;
+		}
+		if (elapsedTicks < THUNDER_HAMMER_EX_STAGE4_TICK) {
+			return 3;
+		}
+		return 4;
+	}
+
+	public static float thunderHammerExMainDamage(int stage) {
+		return switch (stage) {
+			case 1 -> THUNDER_HAMMER_EX_STAGE1_DAMAGE;
+			case 2 -> THUNDER_HAMMER_EX_STAGE12_DAMAGE;
+			case 3 -> THUNDER_HAMMER_EX_STAGE3_DAMAGE;
+			default -> THUNDER_HAMMER_EX_STAGE4_DAMAGE;
+		};
+	}
+
+	public static String thunderHammerExAttackAnimation(int stage) {
+		return stage <= 2 ? "GH-EX_ATK_stage1/2" : "GH-EX_ATK_stage3/4";
+	}
+
+	public static String thunderHammerExEntryAnimation(int combo) {
+		int step = combo >= 1 && combo <= THUNDER_HAMMER_ATTACK_TICKS.length
+				? combo : THUNDER_HAMMER_ATTACK_TICKS.length;
+		return "GH_ATK_" + step + "-to-GH-EX";
+	}
+
+	public static float turnTowardsYaw(float current, float target, float maxStepDegrees) {
+		float delta = net.minecraft.util.Mth.wrapDegrees(target - current);
+		if (Math.abs(delta) <= maxStepDegrees) {
+			return net.minecraft.util.Mth.wrapDegrees(target);
+		}
+		return net.minecraft.util.Mth.wrapDegrees(
+				current + Math.copySign(maxStepDegrees, delta));
 	}
 
 	// ---- 动能剑翻滚/滑铲连斩（本地玩法扩展）----
@@ -310,6 +545,10 @@ public final class TkGun {
 	public static final int AIM_TICKS_NORMAL = 24;    // 1.2s（Focus_ready 0.83 倍速）
 	public static final int AIM_TICKS_FAST = 14;      // 0.7s（sliding_fast_ready 1 倍速）
 	public static final int AIM_TICKS_SLIDE = 7;      // 0.35s（sliding_fast_ready 约 2 倍速）
+	/** Hip-fire raise action: 0.16667 seconds at 20 TPS. */
+	public static final int HIP_AIM_RAISE_TICKS = 4;
+	/** Hip-fire return action: 0.25 seconds at 20 TPS. */
+	public static final int HIP_AIM_LOWER_TICKS = 5;
 	/**
 	 * **主动装填**：播放作者的 `reload` 动画。空闲弹匣不会自动装填。
 	 *
@@ -575,6 +814,12 @@ public final class TkGun {
 	public static final ResourceLocation SND_HUNTER_BOLT3 = id("hunter_bolt3");
 	/** 机械师底衣头盔展开/折叠音效。 */
 	public static final ResourceLocation SND_HELMET_STEAM_HISS = id("helmet_steam_hiss");
+	/** Armor dressing station charge cue authored by the updated station model. */
+	public static final ResourceLocation SND_ARMOR_DRESSING_CHARGE =
+			id("armor_dressing_charge");
+	/** Authored armor-station bolt cue. */
+	public static final ResourceLocation SND_ARMOR_DRESSING_BOLT =
+			id("armor_dressing_bolt");
 	public static final ResourceLocation SND_HELMET_MECH5 = id("helmet_mech5");
 	public static final ResourceLocation SND_HELMET_MECH3 = id("helmet_mech3");
 	public static final ResourceLocation SND_HELMET_MECH2 = id("helmet_mech2");
@@ -591,6 +836,21 @@ public final class TkGun {
 	public static final ResourceLocation SND_CHAIN = id("chain");
 	/** 动能剑重劈音。 */
 	public static final ResourceLocation SND_GREAT_SWORD_SLASH = id("great_sword_slash");
+	/** 雷锤命中与空投舱 / EX 音效（r1387 / r1421）。 */
+	public static final ResourceLocation SND_HAMMER_HIT = id("hammer_hit");
+	public static final ResourceLocation SND_DROP_POD_DRILLING = id("drop_pod_drilling");
+	public static final ResourceLocation SND_DROP_POD_ROCKET_1 = id("drop_pod_rocket_1");
+	public static final ResourceLocation SND_DROP_POD_ROCKET_2 = id("drop_pod_rocket_2");
+	public static final ResourceLocation SND_BREEZE_IDLE_AIR4 = id("breeze_idle_air4");
+	public static final ResourceLocation SND_BREEZE_WIND_BURST2 = id("breeze_wind_burst2");
+	public static final ResourceLocation SND_HIT = id("hit");
+	public static final ResourceLocation SND_SMASH_AIR2 = id("smash_air2");
+	public static final ResourceLocation SND_SMASH_AIR3 = id("smash_air3");
+	public static final ResourceLocation SND_SMASH_GROUND1 = id("smash_ground1");
+	public static final ResourceLocation SND_SMASH_GROUND_HEAVY = id("smash_ground_heavy");
+	public static final ResourceLocation SND_MAGIC_WIND1 = id("magic_wind_1");
+	public static final ResourceLocation SND_VERITAS_FOCUS_EMPTY = id("veritas_focus_empty");
+	public static final ResourceLocation SND_BACKPACK_LOCK_ON = id("backpack_lock_on");
 
 	/**
 	 * **动画音效关键帧**里会出现的那几个名字 → 真音效（名字是导出脚本
@@ -621,7 +881,6 @@ public final class TkGun {
 			Map.entry("claymore_swing", new KeyframeSound(SND_CLAYMORE_SWING, 1.0F, 1.0F)),
 			Map.entry("anchor_slam01", new KeyframeSound(SND_ANCHOR_SLAM1, 1.0F, 1.0F)),
 			Map.entry("smash_air1", new KeyframeSound(SND_SMASH_AIR1, 1.0F, 1.0F)),
-			Map.entry("smash_air2", new KeyframeSound(SND_SMASH_AIR1, 1.0F, 1.0F)),
 			Map.entry("smash_ground4", new KeyframeSound(SND_SMASH_GROUND4, 1.0F, 1.0F)),
 			Map.entry("smash_ground3", new KeyframeSound(SND_SMASH_GROUND3, 1.0F, 1.0F)),
 			Map.entry("smash_ground2", new KeyframeSound(SND_SMASH_GROUND2, 1.0F, 1.0F)),
@@ -633,6 +892,11 @@ public final class TkGun {
 			Map.entry("1.mp3", new KeyframeSound(SND_VERITAS_MELEE_CHARGE, 1.0F, 1.0F)),
 			Map.entry("explosion1", new KeyframeSound(SND_EXPLOSION1, 1.0F, 1.0F)),
 			Map.entry("great_sword_slash", new KeyframeSound(SND_GREAT_SWORD_SLASH, 1.0F, 1.0F)),
+			Map.entry("smash_air2", new KeyframeSound(SND_SMASH_AIR2, 1.0F, 1.0F)),
+			Map.entry("smash_air3", new KeyframeSound(SND_SMASH_AIR3, 1.0F, 1.0F)),
+			Map.entry("smash_ground_heavy", new KeyframeSound(SND_SMASH_GROUND_HEAVY, 1.0F, 1.0F)),
+			Map.entry("smash_ground1", new KeyframeSound(SND_SMASH_GROUND1, 1.0F, 1.0F)),
+			Map.entry("chain.mp3", new KeyframeSound(SND_CHAIN, 1.0F, 1.0F)),
 			// ---- 静谧风暴专属 ----
 			Map.entry("tendril_clicks_4", new KeyframeSound(SND_TENDRIL_CLICKS4, 1.0F, 1.0F)),
 			Map.entry("nearby_closest_2", new KeyframeSound(SND_NEARBY_CLOSEST2, 1.0F, 1.0F)));
@@ -663,14 +927,29 @@ public final class TkGun {
 				&& stack.getItem() instanceof com.mechaniciancombat.item.KineticSwordItem;
 	}
 
+	/** 驱雷怒钢（雷锤）。 */
+	public static boolean isThunderHammer(ItemStack stack) {
+		return !stack.isEmpty()
+				&& stack.getItem() instanceof com.mechaniciancombat.item.ThunderHammerItem;
+	}
+
+	public static boolean isThunderHammer(Player player) {
+		return player != null && (isThunderHammer(player.getMainHandItem())
+				|| isThunderHammer(player.getOffhandItem()));
+	}
+
 	public static boolean isKineticSword(Player player) {
 		return player != null && (isKineticSword(player.getMainHandItem())
 				|| isKineticSword(player.getOffhandItem()));
 	}
 
+	public static boolean isMeleeWeapon(Player player) {
+		return isKineticSword(player) || isThunderHammer(player);
+	}
+
 	/** 这把“枪械”是否使用八槽弹药环。动能剑是剑，不参与弹药与轮盘。 */
 	public static boolean usesAmmoRing(ItemStack stack) {
-		return isGun(stack) && !isKineticSword(stack);
+		return isGun(stack) && !isKineticSword(stack) && !isThunderHammer(stack);
 	}
 
 	public static boolean usesAmmoRing(Player player) {

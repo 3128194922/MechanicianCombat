@@ -30,6 +30,13 @@ public final class GunClientState {
 		public boolean kineticRollCombo;
 		/** 上游 r1071 右键特殊分支起始段（2/3/4，0=普通）。 */
 		public int kineticSwordSpecial;
+		/** 上游 r1421 逐岚之罡 EX 空中命中/落地标记。 */
+		public boolean kineticSwordExLanded, kineticSwordExHit;
+		/** 上游 r1387 雷锤 GH-EX 子状态。 */
+		public boolean thunderHammerExHolding, thunderHammerExAttack, thunderHammerExReturning;
+		public int thunderHammerExStage;
+		/** 破垒重炮迫击炮模式。 */
+		public boolean mortarMode;
 		/**
 		 * 动能剑落地后的收势窗口（客户端 tick 截止值）。
 		 *
@@ -144,7 +151,14 @@ public final class GunClientState {
 		e.kineticHeat = Math.max(0, Math.min(100, payload.kineticHeat()));
 		boolean wasKineticCombo = e.kineticRollCombo;
 		e.kineticRollCombo = payload.kineticRollCombo();
-		e.kineticSwordSpecial = Math.max(0, Math.min(4, payload.kineticSwordSpecial()));
+		e.kineticSwordSpecial = Math.max(0, Math.min(8, payload.kineticSwordSpecial()));
+		e.kineticSwordExLanded = payload.kineticSwordExLanded();
+		e.kineticSwordExHit = payload.kineticSwordExHit();
+		e.thunderHammerExHolding = payload.thunderHammerExHolding();
+		e.thunderHammerExAttack = payload.thunderHammerExAttack();
+		e.thunderHammerExReturning = payload.thunderHammerExReturning();
+		e.thunderHammerExStage = Math.max(0, Math.min(4, payload.thunderHammerExStage()));
+		e.mortarMode = payload.mortarMode();
 		if (newShotFrame && newState == TkGun.State.MELEE
 				&& (e.kineticSwordSpecial > 0 || e.kineticRollCombo
 				|| e.kineticAccelerationAttack)) {

@@ -28,6 +28,78 @@ public final class ArmorHelmetController {
 			TkGun.SND_HELMET_MECH5, TkGun.SND_HELMET_MECH2, TkGun.SND_HELMET_MECH3
 	};
 
+	/**
+	 * Mirrors the helmet state of the chestplate selected for the dressing
+	 * sequence, including a chestplate still waiting in the player inventory.
+	 */
+	public static void syncForDressingStation(ServerPlayer player) {
+		ItemStack chest = stationChestplate(player);
+		if (chest.isEmpty()) {
+			return;
+		}
+		for (ServerPlayer viewer : player.serverLevel().players()) {
+			send(viewer, player, chest);
+		}
+	}
+
+	/** Always presents the authored fold clip at the station's 1.25s cue. */
+	public static boolean closeForDressingStation(ServerPlayer player) {
+		ItemStack chest = stationChestplate(player);
+		if (chest.isEmpty()) {
+			return false;
+		}
+		long now = player.level().getGameTime();
+		ArmorUpgradeData.beginHelmetTransition(chest, false, now);
+		HelmetSound sound = new HelmetSound(now,
+				ArmorUpgradeData.HELMET_FOLD_TICKS, false);
+		HELMET_SOUNDS.put(player.getUUID(), sound);
+		playHelmetSound(player, FOLD_SOUNDS[0]);
+		sound.mask = 1;
+		for (ServerPlayer viewer : player.serverLevel().players()) {
+			send(viewer, player, chest);
+		}
+		return true;
+	}
+
+	/** Leaves the finished set with the authored helmet deployed. */
+	public static boolean openForDressingStation(ServerPlayer player) {
+		ItemStack chest = stationChestplate(player);
+		if (chest.isEmpty()) {
+			return false;
+		}
+		if (ArmorUpgradeData.helmetExpanded(chest)) {
+			for (ServerPlayer viewer : player.serverLevel().players()) {
+				send(viewer, player, chest);
+			}
+			return true;
+		}
+		long now = player.level().getGameTime();
+		ArmorUpgradeData.beginHelmetTransition(chest, true, now);
+		HelmetSound sound = new HelmetSound(now,
+				ArmorUpgradeData.HELMET_EXPAND_TICKS, true);
+		HELMET_SOUNDS.put(player.getUUID(), sound);
+		playHelmetSound(player, EXPAND_SOUNDS[0]);
+		sound.mask = 1;
+		for (ServerPlayer viewer : player.serverLevel().players()) {
+			send(viewer, player, chest);
+		}
+		return true;
+	}
+
+	private static ItemStack stationChestplate(ServerPlayer player) {
+		ItemStack equipped = ArmorUpgradeData.equippedChestplate(player);
+		if (!equipped.isEmpty()) {
+			return equipped;
+		}
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			ItemStack stack = player.getInventory().getItem(slot);
+			if (ArmorUpgradeData.isChestplate(stack)) {
+				return stack;
+			}
+		}
+		return ItemStack.EMPTY;
+	}
+
 	private static final class HelmetSound {
 		private final long startedAt;
 		private final int durationTicks;

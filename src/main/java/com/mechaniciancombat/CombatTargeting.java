@@ -14,6 +14,8 @@ import net.minecraft.core.registries.Registries;
 /** Shared exclusions for MechanicianCombat attacks, projectiles, and locks. */
 public final class CombatTargeting {
 	public static final String BACKPACK_PROJECTILE_TAG = "tkgun_backpack_projectile";
+	/** Every player entity is friendly by default, independent of scoreboard teams. */
+	public static final boolean PLAYERS_FRIENDLY_BY_DEFAULT = true;
 
 	private static final ResourceKey<DamageType> GUN_DAMAGE =
 			ResourceKey.create(Registries.DAMAGE_TYPE, TkGun.id("bolt"));
@@ -24,8 +26,19 @@ public final class CombatTargeting {
 		return entity instanceof MoltenGolemEntity;
 	}
 
+	public static boolean isFriendlyTo(Entity candidate) {
+		return candidate instanceof Player;
+	}
+
+	public static boolean isFriendlyTo(Entity candidate, Entity owner) {
+		return candidate != null
+				&& (PLAYERS_FRIENDLY_BY_DEFAULT && candidate instanceof Player
+						|| owner != null && candidate.isAlliedTo(owner));
+	}
+
 	public static boolean isTargetable(Entity entity) {
-		return entity != null && !isGolem(entity);
+		return entity != null && !isGolem(entity)
+				&& !(PLAYERS_FRIENDLY_BY_DEFAULT && entity instanceof Player);
 	}
 
 	public static boolean isTkGunDamage(DamageSource source) {

@@ -61,6 +61,7 @@ public final class MechanicianHunterSpearItem extends Item implements GeoItem {
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.tkgun.hunter_spear.return")
                 .withStyle(ChatFormatting.GRAY));
+        WeaponControlTooltips.addHunterSpearControls(tooltip);
     }
 
     @Override

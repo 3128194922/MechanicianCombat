@@ -408,6 +408,12 @@ public final class BowgunRig implements GeoReplacedEntity {
 			return PlayState.STOP;
 		}
 		String name = entity == null ? null : upperAnimationFor(entity);
+		String hipPoseName = entity == null ? null
+				: pickHipAimPose(entity,
+						GunClientState.get(entity.getId()));
+		if (hipPoseName != null) {
+			name = hipPoseName;
+		}
 		// 诊断（用户 2026-10-17："蹲射结束 / 冲刺窗口 + 疾跑 + 装填时上半身换弹动作不完整"）：
 		// 换弹还没结束时上层就离开 `reload_upper` = 动画被切断。正常这段里名字应该一直是它。
 		if (entity != null && "reload_upper".equals(upperName) && !"reload_upper".equals(name)) {
@@ -464,6 +470,95 @@ public final class BowgunRig implements GeoReplacedEntity {
 
 	/** upper 控制器当前在播哪一段（换段才给新实例）。 */
 	private static String upperName;
+	private enum HipAimPose {
+		LOWERED,
+		RAISING,
+		READY,
+		LOWERING,
+		RESUMING
+	}
+	private HipAimPose hipAimPose = HipAimPose.LOWERED;
+	private boolean hipAimHeldLast;
+	private long hipAimPoseStartedAt;
+	private int hipAimResumeTicks;
+
+	private String pickHipAimPose(Entity entity, GunClientState.Entry entry) {
+		if (!(entity instanceof net.minecraft.world.entity.player.Player player)
+				|| entry == null || TkGun.isKineticSword(player)
+				|| GunClientState.focusish(entity.getId())
+				|| entry.state != TkGun.State.IDLE
+						&& entry.state != TkGun.State.FIRE) {
+			resetHipAimPose();
+			return null;
+		}
+
+		long now = player.level().getGameTime();
+		boolean holding = holdingGunUp(entity);
+		boolean firing = entry.active() && entry.state == TkGun.State.FIRE;
+
+		if (hipAimPose == HipAimPose.LOWERING
+				&& now - hipAimPoseStartedAt >= TkGun.HIP_AIM_LOWER_TICKS) {
+			hipAimPose = HipAimPose.LOWERED;
+		}
+		if (hipAimPose == HipAimPose.RAISING
+				&& now - hipAimPoseStartedAt >= TkGun.HIP_AIM_RAISE_TICKS) {
+			hipAimPose = HipAimPose.READY;
+		}
+		if (hipAimPose == HipAimPose.RESUMING
+				&& now - hipAimPoseStartedAt >= hipAimResumeTicks) {
+			hipAimPose = HipAimPose.READY;
+		}
+
+		if (holding && !hipAimHeldLast) {
+			if (hipAimPose == HipAimPose.LOWERING) {
+				int elapsed = (int) Math.max(0L, now - hipAimPoseStartedAt);
+				if (elapsed <= 0) {
+					hipAimPose = HipAimPose.READY;
+				} else {
+					hipAimResumeTicks = Math.min(
+							TkGun.HIP_AIM_LOWER_TICKS, elapsed);
+					hipAimPose = HipAimPose.RESUMING;
+					hipAimPoseStartedAt = now;
+				}
+			} else if (hipAimPose == HipAimPose.LOWERED) {
+				hipAimPose = HipAimPose.RAISING;
+				hipAimPoseStartedAt = now;
+			}
+		}
+		if (!holding && !firing
+				&& (hipAimPose == HipAimPose.RAISING
+				|| hipAimPose == HipAimPose.READY
+				|| hipAimPose == HipAimPose.RESUMING)) {
+			hipAimPose = HipAimPose.LOWERING;
+			hipAimPoseStartedAt = now;
+		}
+		hipAimHeldLast = holding;
+
+		if (firing) {
+			return null;
+		}
+		return switch (hipAimPose) {
+			case RAISING -> "idle-to_stand_shooting";
+			case READY -> "stand_shooting_hold";
+			case RESUMING -> "stand_shooting_resume_"
+					+ Math.max(1, Math.min(TkGun.HIP_AIM_LOWER_TICKS,
+							hipAimResumeTicks));
+			case LOWERING -> "stand_shooting_back-idle";
+			case LOWERED -> null;
+		};
+	}
+
+	public boolean hipAimFireReady() {
+		return hipAimPose == HipAimPose.READY;
+	}
+
+	private void resetHipAimPose() {
+		hipAimPose = HipAimPose.LOWERED;
+		hipAimHeldLast = false;
+		hipAimPoseStartedAt = 0L;
+		hipAimResumeTicks = 0;
+	}
+
 	/** `gun_pose` 控制器当前在播哪一段（换段才给新实例）。 */
 	private static String gunPoseName;
 
@@ -876,6 +971,19 @@ public final class BowgunRig implements GeoReplacedEntity {
 				&& TkGun.isKineticSword(player)) {
 			return pickKineticSword(state, entity, e);
 		}
+		if (entity instanceof net.minecraft.world.entity.player.Player player
+				&& TkGun.isThunderHammer(player)) {
+			return pickThunderHammer(state, entity, e);
+		}
+		if (e != null && e.state.isMortar()) {
+			state.getController().transitionLength(0);
+			return play(state, switch (e.state) {
+				case MORTAR_READY -> "Mortar_ready";
+				case MORTAR_FIRE -> "Mortar_fire";
+				case MORTAR_OVER -> "Mortar_over";
+				default -> "Mortar_hold";
+			});
+		}
 		// **上半身叠层模式**（腰射举枪 / 架枪走动 / 换弹走动）：这条控制器只负责腿，
 		// 上身交给 `upper` 那条（GeckoLib 里后注册的控制器覆盖先注册的，按骨骼生效）——
 		// 这样"架枪走路""边走边换弹"都是"上身保持姿势 + 腿在走"，见 upperAnimationFor 的表。
@@ -1059,6 +1167,49 @@ public final class BowgunRig implements GeoReplacedEntity {
 	 *   <li>近战收势（`_back-idle`）按 `shotSeq` 只重播一次，后续 CONTINUE 保持尾帧。</li>
 	 * </ul>
 	 */
+	private PlayState pickThunderHammer(AnimationState<BowgunRig> state, Entity entity,
+										GunClientState.Entry entry) {
+		if (entry != null && entry.state == TkGun.State.MELEE) {
+			int step = Math.max(1, Math.min(4, entry.shotIndex));
+			String name;
+			if (entry.thunderHammerExReturning) {
+				name = entry.thunderHammerExStage <= 2
+						? "GH_ATK_1_back-idle" : "GS_ATK_EX_stage4_back-idle";
+			} else if (entry.thunderHammerExHolding) {
+				name = TkGun.thunderHammerExEntryAnimation(step);
+			} else if (entry.thunderHammerExAttack) {
+				name = TkGun.thunderHammerExAttackAnimation(entry.thunderHammerExStage);
+			} else {
+				name = entry.meleeReturning
+						? "GH_ATK_" + step + "_back-idle" : "GH_ATK_" + step;
+			}
+			state.getController().transitionLength(0);
+			return play(state, name);
+		}
+		if (!entity.onGround()) {
+			boolean running = entity instanceof net.minecraft.world.entity.player.Player player
+					&& player.isSprinting();
+			state.getController().transitionLength(0);
+			return play(state, entity.getDeltaMovement().y > 0.01D
+					? (running ? "GS_run_jump" : "jump")
+					: (running ? "GS_run_fall" : "fall"));
+		}
+		String walk = TkGunClient.walkAnimation(entity.getId());
+		boolean moving = TkGunClient.isMoving(entity.getId())
+				|| TkGunClient.hasMovementInput(entity.getId());
+		boolean sprint = entity instanceof net.minecraft.world.entity.player.Player player
+				&& player.isSprinting();
+		boolean running = moving && ("run".equals(walk) || sprint
+				|| entity.getDeltaMovement().horizontalDistance() >= 0.25D);
+		if (running) {
+			return play(state, "GS_run");
+		}
+		if (walk != null && walk.startsWith("walk_")) {
+			return play(state, "GS_" + walk);
+		}
+		return play(state, "idle");
+	}
+
 	private PlayState pickKineticSword(AnimationState<BowgunRig> state, Entity entity, GunClientState.Entry entry) {
 		if (entry != null && entry.state == TkGun.State.ROLL && entry.kineticRollCombo) {
 			// 翻滚六连斩必须优先于普通翻滚：状态仍是 ROLL，但身体要播完整挥剑段。
@@ -1088,7 +1239,10 @@ public final class BowgunRig implements GeoReplacedEntity {
 				name = step == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft";
 			} else if (entry.kineticSwordSpecial > 0 && !entry.meleeReturning) {
 				name = TkGun.kineticSwordSpecialAnimation(
-						Math.max(2, Math.min(4, entry.kineticSwordSpecial)));
+						Math.max(2, Math.min(8, entry.kineticSwordSpecial)));
+			} else if (entry.meleeReturning && entry.kineticSwordSpecial > 0) {
+				name = TkGun.kineticSwordBackIdleAnimation(step,
+						entry.kineticSwordSpecial);
 			} else {
 				name = "GS_ATK_" + step + (entry.meleeReturning ? "_back-idle" : "");
 			}

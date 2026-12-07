@@ -270,33 +270,105 @@ public final class GunDebugHarness {
 			net.minecraft.core.BlockPos backpack = backpackTablePos;
 			server.execute(() -> {
 				var source = server.createCommandSourceStack();
+				String name = client.player.getGameProfile().getName();
+				for (String item : new String[]{
+						"mechanician_undersuit", "mechanician_chestplate",
+						"mechanician_leggings", "mechanician_boots"}) {
+					server.getCommands().performPrefixedCommand(source,
+							"give " + name + " tkgun:" + item);
+				}
 				server.getCommands().performPrefixedCommand(source,
 						"setblock " + armor.getX() + " " + armor.getY() + " " + armor.getZ()
-								+ " tkgun:armor_modification_table");
+								+ " tkgun:armor_dressing_station");
 				server.getCommands().performPrefixedCommand(source,
 						"setblock " + backpack.getX() + " " + backpack.getY() + " " + backpack.getZ()
-								+ " tkgun:backpack_modification_table");
-				TkGun.LOGGER.info("[tkgun-tables-demo] 已放置两个改装台");
+								+ " tkgun:armor_dressing_station");
+				TkGun.LOGGER.info("[tkgun-tables-demo] 已放置两个着装台");
 			});
 		}
 		if (tablesDemoTick == 20 && armorTablePos != null) {
-			useBlock(client, armorTablePos);
+			useBlockServer(client, armorTablePos);
 		}
 		if (tablesDemoTick == 40) {
 			TkGun.LOGGER.info("[tkgun-tables-demo] 盔甲改装台 screen={}",
 					client.screen == null ? "null" : client.screen.getClass().getSimpleName());
 			shot(client, "tkgun_armor_table.png");
 		}
+		if (tablesDemoTick == 45 && client.options.getCameraType().isFirstPerson()) {
+			client.options.setCameraType(
+					net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
+		if (tablesDemoTick == 50) {
+			shot(client, "tkgun_dressing_thirdperson.png");
+		}
 		if (tablesDemoTick == 60 && client.screen != null) {
 			client.screen.onClose();
 		}
 		if (tablesDemoTick == 80 && backpackTablePos != null) {
-			useBlock(client, backpackTablePos);
+			useBlockServer(client, armorTablePos);
 		}
 		if (tablesDemoTick == 100) {
 			TkGun.LOGGER.info("[tkgun-tables-demo] 背包改装台 screen={}",
 					client.screen == null ? "null" : client.screen.getClass().getSimpleName());
 			shot(client, "tkgun_backpack_table.png");
+		}
+		if (tablesDemoTick == 120 && client.screen != null) {
+			client.screen.onClose();
+		}
+		if (tablesDemoTick == 140 && armorTablePos != null) {
+			prepareBackpackServer(client);
+			openStationPageServer(client, armorTablePos, 1);
+		}
+		if (tablesDemoTick == 160) {
+			TkGun.LOGGER.info("[tkgun-tables-demo] 背包页 screen={}",
+					client.screen == null ? "null" : client.screen.getClass().getSimpleName());
+			if (client.player != null
+					&& client.player.containerMenu
+							instanceof com.mechaniciancombat.screen.BackpackModificationTableScreenHandler menu) {
+				TkGun.LOGGER.info("[tkgun-tables-demo] 背包槽 item={}",
+						menu.getSlot(0).getItem().getItem());
+			}
+			shot(client, "tkgun_backpack_page.png");
+		}
+		if (tablesDemoTick == 200) {
+			TkGun.LOGGER.info("[tkgun-tables-demo] 卸除后 fullSet={}",
+					client.player != null
+							&& com.mechaniciancombat.item.MechanicianUndersuitItem
+									.isWearingFullSet(client.player));
+		}
+		if (tablesDemoTick == 160 && armorTablePos != null) {
+			unequipServer(client, armorTablePos);
+		}
+		if (tablesDemoTick == 155) {
+			shot(client, "tkgun_helmet_player.png");
+		}
+		if (tablesDemoTick == 170) {
+			dismountServer(client);
+		}
+		if (tablesDemoTick == 175 && client.screen != null) {
+			client.screen.onClose();
+		}
+		if (tablesDemoTick == 180) {
+			shot(client, "tkgun_equipped_player.png");
+		}
+		if (tablesDemoTick == 210 && armorTablePos != null) {
+			viewStationOutside(client, armorTablePos);
+		}
+		if (tablesDemoTick == 230) {
+			shot(client, "tkgun_station_outside.png");
+		}
+		if (tablesDemoTick == 240) {
+			hipFireServer(client, false);
+		}
+		if (tablesDemoTick == 250) {
+			hipFireServer(client, true);
+		}
+		if (tablesDemoTick == 260 && client.options.getCameraType().isFirstPerson()) {
+			client.options.setCameraType(
+					net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
+		if (tablesDemoTick == 280) {
+			shot(client, "tkgun_hipfire_reticle.png");
 		}
 	}
 
@@ -309,6 +381,167 @@ public final class GunDebugHarness {
 				net.minecraft.core.Direction.UP, pos, false);
 		client.gameMode.useItemOn(client.player,
 				net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+	}
+
+	/** Direct server-side block use; bypasses client reach/hit face validation. */
+	private static void useBlockServer(Minecraft client,
+			net.minecraft.core.BlockPos pos) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player == null) {
+				return;
+			}
+			var level = player.serverLevel();
+			var state = level.getBlockState(pos);
+			var hit = new net.minecraft.world.phys.BlockHitResult(
+					net.minecraft.world.phys.Vec3.atCenterOf(pos),
+					net.minecraft.core.Direction.UP, pos, false);
+			state.use(level, player,
+					net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+		});
+	}
+
+	private static void openStationPageServer(Minecraft client,
+			net.minecraft.core.BlockPos pos, int page) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player != null) {
+				com.mechaniciancombat.block.ArmorDressingStationBlock
+						.openPage(player, pos, page);
+			}
+		});
+	}
+
+	private static void prepareBackpackServer(Minecraft client) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player == null) {
+				return;
+			}
+			player.getInventory().add(new net.minecraft.world.item.ItemStack(
+					com.mechaniciancombat.registry.ModRegistries.COMBAT_BACKPACK.get()));
+			for (int slot = 0; slot < player.getInventory().getContainerSize();
+					slot++) {
+				net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(slot);
+				if (stack.getItem() instanceof com.mechaniciancombat.item.CombatBackpackItem) {
+					net.minecraft.world.item.ItemStack backpack = stack.copyWithCount(1);
+					stack.shrink(1);
+					com.mechaniciancombat.block.BackpackWorkstationBinding.equip(
+							player, backpack, java.util.UUID.randomUUID());
+					return;
+				}
+			}
+		});
+	}
+
+	private static void unequipServer(Minecraft client,
+			net.minecraft.core.BlockPos pos) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player != null) {
+				com.mechaniciancombat.block.ArmorDressingStationService
+						.unequipAtStation(player, pos);
+			}
+		});
+	}
+
+	private static void viewStationOutside(Minecraft client,
+			net.minecraft.core.BlockPos pos) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player != null) {
+				player.teleportTo(player.serverLevel(),
+						pos.getX() + 0.5D, pos.getY() + 1.0D,
+						pos.getZ() + 4.5D, 180.0F, 15.0F);
+			}
+		});
+	}
+
+	private static void hipFireServer(Minecraft client, boolean moving) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player == null) {
+				return;
+			}
+			client.getSingleplayerServer().getCommands().performPrefixedCommand(
+					client.getSingleplayerServer().createCommandSourceStack(),
+					"tkgun kit " + player.getGameProfile().getName() + " bowgun");
+			if (moving) {
+				player.setDeltaMovement(0.18D, 0.0D, 0.0D);
+				player.hurtMarked = true;
+			}
+			long before = com.mechaniciancombat.TkGunServer.state(player).shotSeq;
+			var hipState = com.mechaniciancombat.TkGunServer.state(player);
+			hipState.mag = 0;
+			hipState.magLoaded = true;
+			hipState.lastHeldGun =
+					com.mechaniciancombat.item.GunAmmoData.heldGun(player);
+			hipState.lastShotAt = 0L;
+			hipState.shotCycleAt = 0L;
+			hipState.boltAt = 0L;
+			hipState.reloadUntil = 0L;
+			hipState.lastFireTick = -1L;
+			hipState.overheatUntil = 0L;
+			hipState.shotAnimating = false;
+			long now = player.level().getGameTime();
+			TkGun.LOGGER.info(
+					"[tkgun-hipfire-demo] pre holding={} main={} now={} lastShotAt={} reloadUntil={} cycleAt={} mag={} lastFireTick={} overheatUntil={} animating={} deployed={}",
+					TkGun.holdingGun(player),
+					player.getMainHandItem().getItem(), now,
+					com.mechaniciancombat.TkGunServer.state(player).lastShotAt,
+					com.mechaniciancombat.TkGunServer.state(player).reloadUntil,
+					com.mechaniciancombat.TkGunServer.state(player).shotCycleAt,
+					com.mechaniciancombat.TkGunServer.state(player).mag,
+					com.mechaniciancombat.TkGunServer.state(player).lastFireTick,
+					com.mechaniciancombat.TkGunServer.state(player).overheatUntil,
+					com.mechaniciancombat.TkGunServer.state(player).shotAnimating,
+					com.mechaniciancombat.TkGunServer.state(player).deployed);
+			com.mechaniciancombat.TkGunServer.tryFire(player, false);
+			long after = com.mechaniciancombat.TkGunServer.state(player).shotSeq;
+			TkGun.LOGGER.info(
+					"[tkgun-hipfire-demo] moving={} shotSeq {} -> {} queue={} state={}",
+					moving, before, after,
+					com.mechaniciancombat.TkGunServer.state(player).shotQueue.size(),
+					com.mechaniciancombat.TkGunServer.state(player).state);
+		});
+	}
+
+	private static void dismountServer(Minecraft client) {
+		if (client.getSingleplayerServer() == null || client.player == null) {
+			return;
+		}
+		client.getSingleplayerServer().execute(() -> {
+			var player = client.getSingleplayerServer().getPlayerList()
+					.getPlayer(client.player.getUUID());
+			if (player != null) {
+				com.mechaniciancombat.block.ArmorDressingStationService
+						.dismount(player);
+			}
+		});
 	}
 
 	/**
@@ -1024,7 +1257,7 @@ public final class GunDebugHarness {
 		switch (tableUiStage) {
 			case 1 -> {
 				if (!client.level.getBlockState(tablePos).is(
-						com.mechaniciancombat.registry.ModRegistries.BACKPACK_TABLE_BLOCK.get())) {
+						com.mechaniciancombat.registry.ModRegistries.ARMOR_DRESSING_STATION_BLOCK.get())) {
 					failBackpackTableUi(client, "isolated table fixture was not placed");
 					return;
 				}

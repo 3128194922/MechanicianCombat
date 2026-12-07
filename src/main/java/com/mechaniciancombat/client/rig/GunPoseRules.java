@@ -13,7 +13,9 @@ import com.mechaniciancombat.TkGun;
 public final class GunPoseRules {
 	/** 需要 `gun_pose` 覆盖的枪（作者为它们单独写了 `open` / `close`）。 */
 	public static boolean hasGunPoseClips(String variant) {
-		return "abyssal_ancient_cannon".equals(variant) || "veritas_et_justitia".equals(variant);
+		return "bowgun".equals(variant)
+				|| "abyssal_ancient_cannon".equals(variant)
+				|| "veritas_et_justitia".equals(variant);
 	}
 
 	/** 翻滚/滑铲及其收势。 */
@@ -38,24 +40,18 @@ public final class GunPoseRules {
 		if (!hasGunPoseClips(variant)) {
 			return null;                       // bowgun：动画自带完整枪件通道
 		}
-		// 射击段自带完整枪件子树（后坐 / 枪口焰 / 抛壳），静态姿态会把它们盖掉。
-		if (active && state == TkGun.State.FIRE) {
-			return null;
-		}
-		boolean silentStorm = "abyssal_ancient_cannon".equals(variant);
-		if (silentStorm && state == TkGun.State.AIM_HOLD) {
-			// 它的 Focus_hold 已经是标准架枪姿态，再套 open 会把装配好的枪挪位。
-			return null;
-		}
-		if (!silentStorm && state == TkGun.State.AIM_HOLD && focus) {
-			return "open";
+		// Focus_shooting* / stand_shooting retain the gun-root recoil.
+		// open/close only carry the folding mechanisms below that root, so they
+		// can remain active while the base fire animation plays.
+		if (state == TkGun.State.FIRE || state == TkGun.State.AIM_HOLD) {
+			return focus ? "open" : "close";
 		}
 		boolean dodge = isDodge(state);
 		if ("veritas_et_justitia".equals(variant) && dodge) {
 			// Veritas 在翻滚/滑铲期间保持刀刃展开的枪身几何。
 			return "open";
 		}
-		if (!focusish && !hipAiming && (state == TkGun.State.IDLE || dodge)) {
+		if (!focusish && (state == TkGun.State.IDLE || dodge)) {
 			// 非专注的待机与闪避收势：枪保持作者给的折叠姿态。
 			return "close";
 		}

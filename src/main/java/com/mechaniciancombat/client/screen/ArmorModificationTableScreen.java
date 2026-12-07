@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -30,6 +31,19 @@ public final class ArmorModificationTableScreen
 	}
 
 	@Override
+	protected void init() {
+		super.init();
+		addRenderableWidget(Button.builder(
+				Component.translatable(
+						"screen.tkgun.armor_dressing.unequip"),
+				button -> com.mechaniciancombat.client.ClientNetwork.send(
+						new com.mechaniciancombat.net.ArmorDressingUnequipPayload(
+								menu.pos())))
+				.bounds(leftPos + 38, topPos + 150, 100, 18)
+				.build());
+	}
+
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		renderBackground(graphics);
 		super.render(graphics, mouseX, mouseY, partialTick);
@@ -52,9 +66,16 @@ public final class ArmorModificationTableScreen
 		// 1.20.1 的预览方法把 (x, y) 当作脚底锚点；按中心传会把人物上半身裁掉。
 		int feetX = x1 + PREVIEW_WIDTH / 2;
 		int feetY = y1 + PREVIEW_HEIGHT - 6;
-		InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
-				feetX, feetY, 30, (float) (mouseX - feetX),
-				(float) (mouseY - feetY), minecraft.player);
+		com.mechaniciancombat.client.ArmorDressingClientState
+				.setPreviewing(true);
+		try {
+			InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
+					feetX, feetY, 30, (float) (mouseX - feetX),
+					(float) (mouseY - feetY), minecraft.player);
+		} finally {
+			com.mechaniciancombat.client.ArmorDressingClientState
+					.setPreviewing(false);
+		}
 		graphics.disableScissor();
 	}
 

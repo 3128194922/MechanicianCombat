@@ -37,7 +37,7 @@ public final class HelmetClientState {
 	public static Pose pose(LivingEntity entity) {
 		State state = STATES.get(entity.getUUID());
 		if (state == null) {
-			return new Pose("收起", 0.625F);
+			return new Pose("展开", 0.625F);
 		}
 		if (state.expanded()) {
 			return state.durationTicks() > 0
@@ -54,7 +54,9 @@ public final class HelmetClientState {
 		}
 		State state = STATES.get(entity.getUUID());
 		if (state == null) {
-			return false;
+			// The authored helmet is part of the visible set until the player
+			// explicitly folds it with the helmet key.
+			return true;
 		}
 		if (state.expanded()) {
 			return state.durationTicks() <= 0 || !transitionActive(state)

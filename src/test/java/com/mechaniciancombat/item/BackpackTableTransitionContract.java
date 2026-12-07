@@ -19,6 +19,7 @@ public final class BackpackTableTransitionContract {
 		com.mechaniciancombat.client.HipFireOriginContract.main(args);
 		com.mechaniciancombat.client.AimTransitionContract.main(args);
 		com.mechaniciancombat.client.ClientAimStateContract.main(args);
+		com.mechaniciancombat.client.SoulAnchorSprintControlContract.main(args);
 		com.mechaniciancombat.client.HeatVentVertexContract.main(args);
 		com.mechaniciancombat.client.VentEmissionTrackerContract.main(args);
 		com.mechaniciancombat.client.GunPerspectiveGuardContract.main(args);

@@ -32,6 +32,10 @@ public final class TkGunParticles {
 	/** Sculk-round impact effect (8 frames from 粒子/幽匿弹/sonic_boom.ase). */
 	public static final SimpleParticleType SONIC_BOOM = ModRegistries.SONIC_BOOM.get();
     public static final SimpleParticleType THUNDER = ModRegistries.THUNDER.get();
+	public static final SimpleParticleType THUNDER_BIG = ModRegistries.THUNDER_BIG.get();
+	public static final SimpleParticleType THUNDER_BIG_CHARGE = ModRegistries.THUNDER_BIG_CHARGE.get();
+	public static final SimpleParticleType EX_LAUNCH_CONVERGE = ModRegistries.EX_LAUNCH_CONVERGE.get();
+	public static final SimpleParticleType MORTAR_AIRBURST = ModRegistries.MORTAR_AIRBURST.get();
 	/** Grapeshot pellet impact effect, six frames from grapeshot_explo.png. */
 	public static final SimpleParticleType GRAPESHOT_IMPACT = ModRegistries.GRAPESHOT_IMPACT.get();
 	/** Rose quartz impact effect, four frames from rose_quartz_explo.png. */

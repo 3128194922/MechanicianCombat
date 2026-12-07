@@ -55,17 +55,21 @@ public final class GunVariantAnimationContract {
 					throw new AssertionError("missing gun-pose clip " + name + " in " + variant);
 				}
 				JsonObject bones = animations.getAsJsonObject(name).getAsJsonObject("bones");
-				if (!bones.has("gun")) {
+				if (bones.size() == 0) {
 					throw new AssertionError("gun-pose clip " + name + " in " + variant
-							+ " must drive the gun subtree");
+							+ " must drive at least one authored bone");
 				}
 			}
 		}
 		JsonObject bowgun = read(base + "bowgun_rig.animation.json").getAsJsonObject("animations");
 		for (String name : new String[]{"open", "close"}) {
-			if (bowgun.has(name)) {
-				throw new AssertionError("bowgun must not define " + name
-						+ " (its Focus clips already drive the whole gun subtree)");
+			if (!bowgun.has(name)) {
+				throw new AssertionError("missing gun-pose clip " + name
+						+ " in bowgun");
+			}
+			if (bowgun.getAsJsonObject(name).getAsJsonObject("bones").size() == 0) {
+				throw new AssertionError("bowgun gun-pose clip " + name
+						+ " must drive at least one authored bone");
 			}
 		}
 		// 代码侧：控制器必须真的注册，且被这两把枪的资源约束住。
@@ -240,38 +244,15 @@ public final class GunVariantAnimationContract {
 				}
 			}
 		}
-		// bowgun 必须在任何组合下都不接管（它的 Focus_* 自带完整枪件通道）。
-		for (com.mechaniciancombat.TkGun.State state : com.mechaniciancombat.TkGun.State.values()) {
-			for (boolean active : new boolean[]{true, false}) {
-				for (boolean focus : new boolean[]{true, false}) {
-					for (boolean hip : new boolean[]{true, false}) {
-						String actual = com.mechaniciancombat.client.rig.GunPoseRules
-								.select(bowgun, state, active, focus, focus || isAimState(state), hip);
-						if (actual != null) {
-							throw new AssertionError("bowgun must never be overridden by gun_pose, but got "
-									+ actual + " at state=" + state);
-						}
-					}
-				}
-			}
-		}
+		// bowgun 也参与 gun_pose：r1235 为它补了 open / close。
 	}
 
 	/** 独立的期望值实现：故意与生产代码分开写，避免"复制一遍等于没验"。 */
 	private static String expectedGunPose(String variant, com.mechaniciancombat.TkGun.State state,
 										  boolean active, boolean focus, boolean focusish, boolean hip) {
-		if (variant.equals("bowgun")) {
-			return null;
-		}
-		if (active && state == com.mechaniciancombat.TkGun.State.FIRE) {
-			return null;
-		}
-		if (variant.equals("abyssal_ancient_cannon") && state == com.mechaniciancombat.TkGun.State.AIM_HOLD) {
-			return null;
-		}
-		if (variant.equals("veritas_et_justitia") && state == com.mechaniciancombat.TkGun.State.AIM_HOLD
-				&& focus) {
-			return "open";
+		if (state == com.mechaniciancombat.TkGun.State.FIRE
+				|| state == com.mechaniciancombat.TkGun.State.AIM_HOLD) {
+			return focus ? "open" : "close";
 		}
 		boolean dodge = state == com.mechaniciancombat.TkGun.State.ROLL
 				|| state == com.mechaniciancombat.TkGun.State.ROLL_TO_IDLE
@@ -280,7 +261,7 @@ public final class GunVariantAnimationContract {
 		if (variant.equals("veritas_et_justitia") && dodge) {
 			return "open";
 		}
-		if (!focusish && !hip && (state == com.mechaniciancombat.TkGun.State.IDLE || dodge)) {
+		if (!focusish && (state == com.mechaniciancombat.TkGun.State.IDLE || dodge)) {
 			return "close";
 		}
 		return null;

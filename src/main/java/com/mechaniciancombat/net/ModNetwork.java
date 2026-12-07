@@ -69,6 +69,10 @@ public final class ModNetwork {
         register(32, HelmetTogglePayload.ID, HelmetTogglePayload.CODEC, NetworkDirection.PLAY_TO_SERVER);
         register(33, HelmetStatePayload.ID, HelmetStatePayload.CODEC, NetworkDirection.PLAY_TO_CLIENT);
         register(34, KineticStancePayload.ID, KineticStancePayload.CODEC, NetworkDirection.PLAY_TO_SERVER);
+        register(35, ArmorDressingStatePayload.ID, ArmorDressingStatePayload.CODEC, NetworkDirection.PLAY_TO_CLIENT);
+        register(36, ArmorDressingMountPayload.ID, ArmorDressingMountPayload.CODEC, NetworkDirection.PLAY_TO_CLIENT);
+        register(37, ArmorDressingUnequipPayload.ID, ArmorDressingUnequipPayload.CODEC, NetworkDirection.PLAY_TO_SERVER);
+        register(38, ArmorDressingDismountPayload.ID, ArmorDressingDismountPayload.CODEC, NetworkDirection.PLAY_TO_SERVER);
     }
 
     @SuppressWarnings("unchecked")

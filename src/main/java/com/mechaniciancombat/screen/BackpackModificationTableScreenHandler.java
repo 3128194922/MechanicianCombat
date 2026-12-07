@@ -1,10 +1,13 @@
 package com.mechaniciancombat.screen;
 
 import com.mechaniciancombat.TkGunServer;
-import com.mechaniciancombat.block.BackpackModificationTableBlockEntity;
+import com.mechaniciancombat.block.BackpackWorkstationStorage;
+import com.mechaniciancombat.block.ArmorDressingStationBlockEntity;
+import com.mechaniciancombat.block.BackpackWorkstationBinding;
 import com.mechaniciancombat.item.BackpackPartItem;
 import com.mechaniciancombat.item.BackpackTableTransition;
 import com.mechaniciancombat.item.BackpackUpgradeData;
+import com.mechaniciancombat.item.FortressCapsuleBindingData;
 import com.mechaniciancombat.item.CombatBackpackItem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
@@ -30,7 +33,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 	public static final int BACKPACK_SLOT_X = 152;
 	public static final int BACKPACK_SLOT_Y = 66;
 	public static final int BACKPACK_SLOT_INDEX =
-			BackpackModificationTableBlockEntity.BACKPACK_SLOT;
+			BackpackWorkstationStorage.BACKPACK_SLOT;
 	public static final int FIRST_PART_SLOT_INDEX = 1;
 	public static final int PLAYER_SLOT_START = 5;
 	public static final int HOTBAR_SLOT_START = 32;
@@ -52,7 +55,9 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 
 	private final BlockPos pos;
 	private final Container tableInventory;
+	private final Container backpackInventory;
 	private final Player owner;
+	private final ArmorDressingStationBlockEntity station;
 	private ItemStack lastBackpack = ItemStack.EMPTY;
 	private boolean installing;
 
@@ -66,13 +71,20 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		if (playerInventory.player instanceof ServerPlayer
 				&& playerInventory.player.level()
 						.getBlockEntity(this.pos)
-						instanceof BackpackModificationTableBlockEntity table) {
-			tableInventory = table.inventory();
+						instanceof ArmorDressingStationBlockEntity station) {
+			this.station = station;
+			tableInventory = station.backpackInventory();
+			backpackInventory = new EquippedBackpackInventory(
+					(ServerPlayer) playerInventory.player, station);
+			station.bindBackpackOwner(playerInventory.player.getUUID());
 		} else {
-			tableInventory = new SimpleContainer(BackpackModificationTableBlockEntity.SIZE);
+			this.station = null;
+			tableInventory = new SimpleContainer(BackpackWorkstationStorage.SIZE);
+			backpackInventory = new SimpleContainer(1);
 		}
 
-		addSlot(new Slot(tableInventory, BackpackModificationTableBlockEntity.BACKPACK_SLOT,
+		addSlot(new Slot(backpackInventory,
+				BackpackWorkstationStorage.BACKPACK_SLOT,
 				BACKPACK_SLOT_X, BACKPACK_SLOT_Y) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
@@ -80,7 +92,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 			}
 		});
 		for (int index = 0; index < PART_SLOT_POSITIONS.length; index++) {
-			int slotIndex = BackpackModificationTableBlockEntity.PART_SLOT_START + index;
+			int slotIndex = BackpackWorkstationStorage.PART_SLOT_START + index;
 			int[] position = PART_SLOT_POSITIONS[index];
 			int fixedIndex = index;
 			addSlot(new Slot(tableInventory, slotIndex, position[0], position[1]) {
@@ -131,13 +143,13 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		} else if (original.getItem() instanceof CombatBackpackItem) {
 			moved = moveItemStackTo(
 					original,
-					BackpackModificationTableBlockEntity.BACKPACK_SLOT,
-					BackpackModificationTableBlockEntity.BACKPACK_SLOT + 1,
+					BackpackWorkstationStorage.BACKPACK_SLOT,
+					BackpackWorkstationStorage.BACKPACK_SLOT + 1,
 					true);
 		} else if (original.getItem() instanceof BackpackPartItem) {
 			BackpackPartItem.Kind kind =
 					((BackpackPartItem) original.getItem()).kind();
-			int target = BackpackModificationTableBlockEntity.PART_SLOT_START
+			int target = BackpackWorkstationStorage.PART_SLOT_START
 					+ fixedSlot(kind);
 			moved = moveItemStackTo(original, target, target + 1, true);
 		} else if (slotIndex < HOTBAR_SLOT_START) {
@@ -177,8 +189,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		if (installing || !(owner instanceof ServerPlayer)) {
 			return;
 		}
-		ItemStack backpack = tableInventory.getItem(
-				BackpackModificationTableBlockEntity.BACKPACK_SLOT);
+		ItemStack backpack = backpackInventory.getItem(
+				BackpackWorkstationStorage.BACKPACK_SLOT);
 		boolean previousBackpackPresent = lastBackpack.getItem() instanceof CombatBackpackItem;
 		boolean nextBackpackPresent = backpack.getItem() instanceof CombatBackpackItem;
 		boolean sameStack = ItemStack.matches(backpack, lastBackpack);
@@ -225,6 +237,10 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 				if (BackpackUpgradeData.hasGolemCapsule(backpack)
 						&& !hasPart(BackpackPartItem.Kind.GOLEM_CAPSULE)) {
 					insertPart(BackpackPartItem.Kind.GOLEM_CAPSULE);
+				}
+				if (BackpackUpgradeData.hasFortressCapsule(backpack)
+						&& !hasPart(BackpackPartItem.Kind.FORTRESS_CAPSULE)) {
+					insertPart(BackpackPartItem.Kind.FORTRESS_CAPSULE);
 				}
 			}
 			int coreSlot = partSlot(BackpackPartItem.Kind.CORE);
@@ -274,6 +290,29 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 			BackpackUpgradeData.setGolemCapsule(backpack, golemCapsule);
 			BackpackUpgradeData.setGolemCapsuleSlot(backpack,
 					golemCapsule ? GOLEM_CAPSULE_PART_SLOT : -1);
+			boolean fortressCapsule = launcher
+					&& launcherType == BackpackUpgradeData.LauncherType.SUMMON_ANTENNA
+					&& missilePart.getItem() instanceof BackpackPartItem capsule
+					&& capsule.kind() == BackpackPartItem.Kind.FORTRESS_CAPSULE;
+			BackpackUpgradeData.setFortressCapsule(backpack, fortressCapsule);
+			BackpackUpgradeData.setFortressCapsuleSlot(backpack,
+					fortressCapsule ? GOLEM_CAPSULE_PART_SLOT : -1);
+			if (fortressCapsule
+					&& missilePart.getItem() instanceof BackpackPartItem capsulePart
+					&& capsulePart.kind() == BackpackPartItem.Kind.FORTRESS_CAPSULE) {
+				BackpackUpgradeData.setFortressCapsuleBinding(backpack,
+						FortressCapsuleBindingData.capsuleGunUuid(missilePart),
+						FortressCapsuleBindingData.capsuleCode(missilePart),
+						FortressCapsuleBindingData.capsuleVariant(missilePart));
+			} else if (!fortressCapsule) {
+				BackpackUpgradeData.setFortressCapsuleBinding(backpack, null, null,
+						FortressCapsuleBindingData.VARIANT_FORTRESS);
+			}
+			if (!ItemStack.matches(backpack, lastBackpack)) {
+				backpackInventory.setItem(
+						BackpackWorkstationStorage.BACKPACK_SLOT,
+						backpack.copy());
+			}
 			lastBackpack = backpack.copy();
 			tableInventory.setChanged();
 		} finally {
@@ -286,8 +325,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		if (!BackpackUpgradeData.hasLauncher(backpack)) {
 			return;
 		}
-		for (int slot = BackpackModificationTableBlockEntity.PART_SLOT_START;
-				slot < BackpackModificationTableBlockEntity.SIZE; slot++) {
+		for (int slot = BackpackWorkstationStorage.PART_SLOT_START;
+				slot < BackpackWorkstationStorage.SIZE; slot++) {
 			ItemStack stack = tableInventory.getItem(slot);
 			if (stack.getItem() instanceof BackpackPartItem part && part.isLauncherKind()) {
 				removeOne(tableInventory, slot, stack);
@@ -301,12 +340,14 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		BackpackPartItem.Kind kind = BackpackUpgradeData.hasMissileBox(backpack)
 				? BackpackPartItem.Kind.MISSILE_BOX
 				: BackpackUpgradeData.hasGolemCapsule(backpack)
-						? BackpackPartItem.Kind.GOLEM_CAPSULE : null;
+						? BackpackPartItem.Kind.GOLEM_CAPSULE
+				: BackpackUpgradeData.hasFortressCapsule(backpack)
+						? BackpackPartItem.Kind.FORTRESS_CAPSULE : null;
 		if (kind == null) {
 			return;
 		}
-		for (int slot = BackpackModificationTableBlockEntity.PART_SLOT_START;
-				slot < BackpackModificationTableBlockEntity.SIZE; slot++) {
+		for (int slot = BackpackWorkstationStorage.PART_SLOT_START;
+				slot < BackpackWorkstationStorage.SIZE; slot++) {
 			ItemStack stack = tableInventory.getItem(slot);
 			if (stack.getItem() instanceof BackpackPartItem part
 					&& part.kind() == kind) {
@@ -323,8 +364,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		if (!installed) {
 			return;
 		}
-		for (int slot = BackpackModificationTableBlockEntity.PART_SLOT_START;
-				slot < BackpackModificationTableBlockEntity.SIZE;
+		for (int slot = BackpackWorkstationStorage.PART_SLOT_START;
+				slot < BackpackWorkstationStorage.SIZE;
 				slot++) {
 			ItemStack stack = tableInventory.getItem(slot);
 			if (stack.getItem() instanceof BackpackPartItem part
@@ -352,7 +393,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 
 	private ItemStack launcherPartStack() {
 		ItemStack stack = tableInventory.getItem(
-				BackpackModificationTableBlockEntity.PART_SLOT_START + LAUNCHER_PART_SLOT);
+				BackpackWorkstationStorage.PART_SLOT_START + LAUNCHER_PART_SLOT);
 		return stack.getItem() instanceof BackpackPartItem part && part.isLauncherKind()
 				? stack : ItemStack.EMPTY;
 	}
@@ -361,7 +402,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 	private ItemStack modulePartStack() {
 		for (int slot : MODULE_PART_SLOTS) {
 			ItemStack stack = tableInventory.getItem(
-					BackpackModificationTableBlockEntity.PART_SLOT_START + slot);
+					BackpackWorkstationStorage.PART_SLOT_START + slot);
 			if (stack.getItem() instanceof BackpackPartItem part && part.isModuleKind()) {
 				return stack;
 			}
@@ -371,10 +412,11 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 
 	private int partSlot(BackpackPartItem.Kind kind) {
 		if (kind == BackpackPartItem.Kind.MISSILE_BOX
-				|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE) {
+				|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE
+				|| kind == BackpackPartItem.Kind.FORTRESS_CAPSULE) {
 			for (int slot : MODULE_PART_SLOTS) {
 				ItemStack stack = tableInventory.getItem(
-						BackpackModificationTableBlockEntity.PART_SLOT_START + slot);
+						BackpackWorkstationStorage.PART_SLOT_START + slot);
 				if (stack.getItem() instanceof BackpackPartItem part && part.kind() == kind) {
 					return slot;
 				}
@@ -382,13 +424,13 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 			return -1;
 		}
 		ItemStack stack = tableInventory.getItem(
-				BackpackModificationTableBlockEntity.PART_SLOT_START + fixedSlot(kind));
+				BackpackWorkstationStorage.PART_SLOT_START + fixedSlot(kind));
 		return stack.getItem() instanceof BackpackPartItem part && part.kind() == kind
 				? fixedSlot(kind) : -1;
 	}
 
 	private boolean insertPart(BackpackPartItem.Kind kind) {
-		int fixedIndex = BackpackModificationTableBlockEntity.PART_SLOT_START
+		int fixedIndex = BackpackWorkstationStorage.PART_SLOT_START
 				+ fixedSlot(kind);
 		if (tableInventory.getItem(fixedIndex).isEmpty()) {
 			tableInventory.setItem(fixedIndex, newPart(kind));
@@ -419,8 +461,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 			ItemStack core = ItemStack.EMPTY;
 			ItemStack launcher = ItemStack.EMPTY;
 			ItemStack module = ItemStack.EMPTY;
-			for (int slot = BackpackModificationTableBlockEntity.PART_SLOT_START;
-					slot < BackpackModificationTableBlockEntity.SIZE; slot++) {
+			for (int slot = BackpackWorkstationStorage.PART_SLOT_START;
+					slot < BackpackWorkstationStorage.SIZE; slot++) {
 				ItemStack stack = tableInventory.getItem(slot);
 				if (stack.isEmpty()) {
 					continue;
@@ -437,7 +479,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 						&& launcher.isEmpty()) {
 					launcher = stack.copy();
 				} else if ((kind == BackpackPartItem.Kind.MISSILE_BOX
-						|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE)
+						|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE
+						|| kind == BackpackPartItem.Kind.FORTRESS_CAPSULE)
 						&& module.isEmpty()) {
 					module = stack.copy();
 				} else {
@@ -446,13 +489,13 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 				tableInventory.setItem(slot, ItemStack.EMPTY);
 			}
 			tableInventory.setItem(
-					BackpackModificationTableBlockEntity.PART_SLOT_START + CORE_PART_SLOT,
+					BackpackWorkstationStorage.PART_SLOT_START + CORE_PART_SLOT,
 					core);
 			tableInventory.setItem(
-					BackpackModificationTableBlockEntity.PART_SLOT_START + LAUNCHER_PART_SLOT,
+					BackpackWorkstationStorage.PART_SLOT_START + LAUNCHER_PART_SLOT,
 					launcher);
 			tableInventory.setItem(
-					BackpackModificationTableBlockEntity.PART_SLOT_START + MISSILE_PART_SLOT,
+					BackpackWorkstationStorage.PART_SLOT_START + MISSILE_PART_SLOT,
 					module);
 			tableInventory.setChanged();
 		} finally {
@@ -464,7 +507,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 	private static int fixedSlot(BackpackPartItem.Kind kind) {
 		return switch (kind) {
 			case CORE -> CORE_PART_SLOT;
-			case MISSILE_BOX, GOLEM_CAPSULE -> MISSILE_PART_SLOT;
+			case MISSILE_BOX, GOLEM_CAPSULE, FORTRESS_CAPSULE -> MISSILE_PART_SLOT;
 			default -> LAUNCHER_PART_SLOT;
 		};
 	}
@@ -479,7 +522,8 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 							|| kind == BackpackPartItem.Kind.BATTLE_BANNER
 							|| kind == BackpackPartItem.Kind.JUMP_THRUSTER;
 			case 2, MISSILE_PART_SLOT -> kind == BackpackPartItem.Kind.MISSILE_BOX
-					|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE;
+					|| kind == BackpackPartItem.Kind.GOLEM_CAPSULE
+					|| kind == BackpackPartItem.Kind.FORTRESS_CAPSULE;
 			default -> false;
 		};
 	}
@@ -492,6 +536,7 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 		return switch (kind) {
 			case MISSILE_BOX -> hasJumpThrusterInstalled();
 			case GOLEM_CAPSULE -> hasSummonAntennaInstalled();
+			case FORTRESS_CAPSULE -> hasSummonAntennaInstalled();
 			default -> false;
 		};
 	}
@@ -532,16 +577,97 @@ public final class BackpackModificationTableScreenHandler extends AbstractContai
 					com.mechaniciancombat.registry.ModRegistries.MISSILE_BOX.get());
 			case GOLEM_CAPSULE -> new ItemStack(
 					com.mechaniciancombat.registry.ModRegistries.GOLEM_DISPATCH_CAPSULE.get());
+			case FORTRESS_CAPSULE -> new ItemStack(
+					com.mechaniciancombat.registry.ModRegistries.FORTRESS_DISPATCH_CAPSULE.get());
 		};
 	}
 
 	@Override
 	public boolean stillValid(Player player) {
 		return player.level().getBlockState(pos)
-				.is(TkGunServer.BACKPACK_MODIFICATION_TABLE)
+				.is(TkGunServer.ARMOR_DRESSING_STATION)
 				&& player.distanceToSqr(
 						pos.getX() + 0.5D,
 						pos.getY() + 0.5D,
 						pos.getZ() + 0.5D) <= 64.0D;
+	}
+
+	private final class EquippedBackpackInventory extends SimpleContainer {
+		private final ServerPlayer player;
+		private final ArmorDressingStationBlockEntity workstation;
+
+		private EquippedBackpackInventory(ServerPlayer player,
+				ArmorDressingStationBlockEntity workstation) {
+			super(1);
+			this.player = player;
+			this.workstation = workstation;
+		}
+
+		@Override
+		public int getContainerSize() {
+			return 1;
+		}
+
+		@Override
+		public ItemStack getItem(int slot) {
+			return slot == 0
+					? BackpackWorkstationBinding.equipped(player)
+					: ItemStack.EMPTY;
+		}
+
+		@Override
+		public boolean isEmpty() {
+			return BackpackWorkstationBinding.equipped(player).isEmpty();
+		}
+
+		@Override
+		public ItemStack removeItem(int slot, int amount) {
+			if (slot != 0 || amount <= 0) {
+				return ItemStack.EMPTY;
+			}
+			ItemStack removed = BackpackWorkstationBinding.remove(player);
+			if (!removed.isEmpty()) {
+				workstation.clearBackpackBinding();
+				broadcastChanges();
+			}
+			return removed;
+		}
+
+		@Override
+		public void setItem(int slot, ItemStack stack) {
+			if (slot != 0) {
+				return;
+			}
+			ItemStack current = BackpackWorkstationBinding.equipped(player);
+			if (stack.isEmpty()) {
+				if (!current.isEmpty()) {
+					BackpackWorkstationBinding.remove(player);
+					workstation.clearBackpackBinding();
+					broadcastChanges();
+				}
+				return;
+			}
+			if (!(stack.getItem() instanceof CombatBackpackItem)) {
+				return;
+			}
+			java.util.UUID binding =
+					BackpackUpgradeData.workstationBinding(stack);
+			if (binding == null) {
+				binding = java.util.UUID.randomUUID();
+			}
+			BackpackUpgradeData.setWorkstationBinding(stack, binding);
+			if (current.isEmpty()) {
+				BackpackWorkstationBinding.equip(player, stack, binding);
+			} else {
+				BackpackWorkstationBinding.update(player, stack);
+			}
+			workstation.markBackpackEquipped(player.getUUID(), binding);
+			broadcastChanges();
+		}
+
+		@Override
+		public void setChanged() {
+			workstation.setChanged();
+		}
 	}
 }

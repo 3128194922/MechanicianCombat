@@ -34,6 +34,8 @@ public class BulletRenderer extends EntityRenderer<BulletEntity> {
 			new ResourceLocation("tkgun", "textures/entity/grapeshot.png");
 	private static final ResourceLocation ROSE_QUARTZ_TEXTURE =
 			new ResourceLocation("tkgun", "textures/entity/rose_quartz_bullet.png");
+	private static final ResourceLocation MORTAR_SHELL_TEXTURE =
+			new ResourceLocation("tkgun", "textures/entity/mortar_shell.png");
 	/** 贴图是一列 3 帧 */
 	private static final int FRAMES = 4;
 	private static final float FRAMES_PER_SECOND = 12.0F;
@@ -60,9 +62,11 @@ public class BulletRenderer extends EntityRenderer<BulletEntity> {
 			case BulletEntity.STYLE_SCULK -> SCULK_TEXTURE;
 			case BulletEntity.STYLE_GRAPESHOT -> GRAPESHOT_TEXTURE;
 			case BulletEntity.STYLE_ROSE_QUARTZ -> ROSE_QUARTZ_TEXTURE;
+			case BulletEntity.STYLE_MORTAR_SHELL -> MORTAR_SHELL_TEXTURE;
 			default -> TEXTURE;
 		};
-		int frames = style == BulletEntity.STYLE_SCULK ? 6
+		int frames = style == BulletEntity.STYLE_MORTAR_SHELL ? 1
+				: style == BulletEntity.STYLE_SCULK ? 6
 				: (style == BulletEntity.STYLE_GRAPESHOT ? 3 : FRAMES);
 		float framesPerSecond = style == BulletEntity.STYLE_SCULK ? 10.0F
 				: (style == BulletEntity.STYLE_GRAPESHOT
@@ -73,7 +77,8 @@ public class BulletRenderer extends EntityRenderer<BulletEntity> {
 		int frame = ((int) (seconds * framesPerSecond)) % frames;
 		float v0 = frame / (float) frames;
 		float v1 = (frame + 1) / (float) frames;
-		float renderSize = style == BulletEntity.STYLE_GRAPESHOT ? 1.0F : SIZE;
+		float renderSize = style == BulletEntity.STYLE_GRAPESHOT ? 1.0F
+				: style == BulletEntity.STYLE_MORTAR_SHELL ? 1.5F : SIZE;
 		float half = renderSize / 2.0F;
 
 		matrices.pushPose();

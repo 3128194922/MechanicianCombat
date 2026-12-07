@@ -5,6 +5,7 @@ import com.mechaniciancombat.client.CombatBackpackClientState;
 import com.mechaniciancombat.client.HunterSpearSkillClientState;
 import com.mechaniciancombat.client.KineticSwordFirstPersonRenderer;
 import com.mechaniciancombat.client.SoulAnchorSkillClientState;
+import com.mechaniciancombat.client.ThunderHammerFirstPersonRenderer;
 import com.mechaniciancombat.client.WarBannerSkillClientState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,7 +23,8 @@ public abstract class KineticSwordFirstPersonMixin {
 	private void tkgun$renderKineticSwordFpa(float partialTicks, PoseStack poseStack,
 											 MultiBufferSource.BufferSource buffers,
 											 LocalPlayer player, int combinedLight, CallbackInfo ci) {
-		if (player == null || !TkGun.isKineticSword(player)) {
+		if (player == null || !(TkGun.isKineticSword(player)
+				|| TkGun.isThunderHammer(player))) {
 			return;
 		}
 		int id = player.getId();
@@ -31,7 +33,13 @@ public abstract class KineticSwordFirstPersonMixin {
 				|| HunterSpearSkillClientState.isActive(id)) {
 			return;
 		}
-		KineticSwordFirstPersonRenderer.render(player, partialTicks, poseStack, buffers, combinedLight);
+		if (TkGun.isThunderHammer(player)) {
+			ThunderHammerFirstPersonRenderer.render(player, partialTicks, poseStack, buffers,
+					combinedLight);
+		} else {
+			KineticSwordFirstPersonRenderer.render(player, partialTicks, poseStack, buffers,
+					combinedLight);
+		}
 		ci.cancel();
 	}
 }

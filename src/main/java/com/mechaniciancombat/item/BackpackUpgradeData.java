@@ -5,6 +5,30 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Persistent installed-component flags stored on a Combat Backpack item. */
 public final class BackpackUpgradeData {
+	private static final String WORKSTATION_BINDING = "tkgun_workstation_binding";
+
+	public static java.util.UUID workstationBinding(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) {
+			return null;
+		}
+		CompoundTag tag = StackNbt.copy(stack);
+		return tag.hasUUID(WORKSTATION_BINDING)
+				? tag.getUUID(WORKSTATION_BINDING) : null;
+	}
+
+	public static void setWorkstationBinding(ItemStack stack,
+			java.util.UUID binding) {
+		if (stack == null || stack.isEmpty()) {
+			return;
+		}
+		StackNbt.update(stack, tag -> {
+			if (binding == null) {
+				tag.remove(WORKSTATION_BINDING);
+			} else {
+				tag.putUUID(WORKSTATION_BINDING, binding);
+			}
+		});
+	}
 	public enum LauncherType {
 		NONE,
 		PORTABLE,
@@ -25,6 +49,14 @@ public final class BackpackUpgradeData {
 	private static final String MISSILE_BOX_SLOT = "tkgun_backpack_missile_box_slot";
 	private static final String GOLEM_CAPSULE = "tkgun_backpack_golem_capsule";
 	private static final String GOLEM_CAPSULE_SLOT = "tkgun_backpack_golem_capsule_slot";
+	private static final String FORTRESS_CAPSULE = "tkgun_backpack_fortress_capsule";
+	private static final String FORTRESS_CAPSULE_SLOT = "tkgun_backpack_fortress_capsule_slot";
+	private static final String FORTRESS_CAPSULE_GUN_UUID =
+			"tkgun_backpack_fortress_capsule_gun_uuid";
+	private static final String FORTRESS_CAPSULE_GUN_CODE =
+			"tkgun_backpack_fortress_capsule_gun_code";
+	private static final String FORTRESS_CAPSULE_GUN_VARIANT =
+			"tkgun_backpack_fortress_capsule_gun_variant";
 
 	public static boolean hasCore(ItemStack backpack) {
 		return isBackpack(backpack) && customData(backpack).getBoolean(CORE);
@@ -81,6 +113,40 @@ public final class BackpackUpgradeData {
 				&& hasGolemCapsule(backpack);
 	}
 
+	public static boolean hasFortressCapsule(ItemStack backpack) {
+		return isBackpack(backpack) && customData(backpack).getBoolean(FORTRESS_CAPSULE);
+	}
+
+	public static boolean canSummonFortressDropPod(ItemStack backpack) {
+		return canUseLauncher(backpack)
+				&& launcherType(backpack) == LauncherType.SUMMON_ANTENNA
+				&& hasFortressCapsule(backpack);
+	}
+
+	public static boolean canUseSummonPayload(ItemStack backpack) {
+		return canSummonGolems(backpack) || canSummonFortressDropPod(backpack);
+	}
+
+	public static java.util.UUID fortressCapsuleGunUuid(ItemStack backpack) {
+		return isBackpack(backpack) && customData(backpack).hasUUID(FORTRESS_CAPSULE_GUN_UUID)
+				? customData(backpack).getUUID(FORTRESS_CAPSULE_GUN_UUID) : null;
+	}
+
+	public static String fortressCapsuleCode(ItemStack backpack) {
+		return isBackpack(backpack)
+				? customData(backpack).getString(FORTRESS_CAPSULE_GUN_CODE) : "";
+	}
+
+	public static int fortressCapsuleVariant(ItemStack backpack) {
+		if (!isBackpack(backpack)) {
+			return FortressCapsuleBindingData.VARIANT_FORTRESS;
+		}
+		int variant = customData(backpack).getInt(FORTRESS_CAPSULE_GUN_VARIANT);
+		return variant == FortressCapsuleBindingData.VARIANT_SILENT_STORM
+				|| variant == FortressCapsuleBindingData.VARIANT_VERITAS
+				? variant : FortressCapsuleBindingData.VARIANT_FORTRESS;
+	}
+
 	public static int coreSlot(ItemStack backpack) {
 		return slotValue(backpack, CORE_SLOT);
 	}
@@ -95,6 +161,10 @@ public final class BackpackUpgradeData {
 
 	public static int golemCapsuleSlot(ItemStack backpack) {
 		return slotValue(backpack, GOLEM_CAPSULE_SLOT);
+	}
+
+	public static int fortressCapsuleSlot(ItemStack backpack) {
+		return slotValue(backpack, FORTRESS_CAPSULE_SLOT);
 	}
 
 	public static void installCore(ItemStack backpack) {
@@ -134,6 +204,8 @@ public final class BackpackUpgradeData {
 				nbt.remove(MISSILE_BOX_SLOT);
 				nbt.remove(GOLEM_CAPSULE);
 				nbt.remove(GOLEM_CAPSULE_SLOT);
+				nbt.remove(FORTRESS_CAPSULE);
+				nbt.remove(FORTRESS_CAPSULE_SLOT);
 			}
 		});
 	}
@@ -150,6 +222,8 @@ public final class BackpackUpgradeData {
 				nbt.remove(MISSILE_BOX_SLOT);
 				nbt.remove(GOLEM_CAPSULE);
 				nbt.remove(GOLEM_CAPSULE_SLOT);
+				nbt.remove(FORTRESS_CAPSULE);
+				nbt.remove(FORTRESS_CAPSULE_SLOT);
 			} else {
 				nbt.putBoolean(LAUNCHER, true);
 				int encoded = switch (type) {
@@ -167,6 +241,8 @@ public final class BackpackUpgradeData {
 				if (type != LauncherType.SUMMON_ANTENNA) {
 					nbt.remove(GOLEM_CAPSULE);
 					nbt.remove(GOLEM_CAPSULE_SLOT);
+					nbt.remove(FORTRESS_CAPSULE);
+					nbt.remove(FORTRESS_CAPSULE_SLOT);
 				}
 			}
 		});
@@ -204,6 +280,8 @@ public final class BackpackUpgradeData {
 		StackNbt.update(backpack, nbt -> {
 			if (installed) {
 				nbt.putBoolean(GOLEM_CAPSULE, true);
+				nbt.remove(FORTRESS_CAPSULE);
+				nbt.remove(FORTRESS_CAPSULE_SLOT);
 			} else {
 				nbt.remove(GOLEM_CAPSULE);
 				nbt.remove(GOLEM_CAPSULE_SLOT);
@@ -213,6 +291,48 @@ public final class BackpackUpgradeData {
 
 	public static void setGolemCapsuleSlot(ItemStack backpack, int slot) {
 		setSlotValue(backpack, GOLEM_CAPSULE_SLOT, slot);
+	}
+
+	public static void setFortressCapsule(ItemStack backpack, boolean installed) {
+		if (!isBackpack(backpack)) {
+			return;
+		}
+		StackNbt.update(backpack, nbt -> {
+			if (installed) {
+				nbt.putBoolean(FORTRESS_CAPSULE, true);
+				nbt.remove(GOLEM_CAPSULE);
+				nbt.remove(GOLEM_CAPSULE_SLOT);
+			} else {
+				nbt.remove(FORTRESS_CAPSULE);
+				nbt.remove(FORTRESS_CAPSULE_SLOT);
+			}
+		});
+	}
+
+	public static void setFortressCapsuleSlot(ItemStack backpack, int slot) {
+		setSlotValue(backpack, FORTRESS_CAPSULE_SLOT, slot);
+	}
+
+	public static void setFortressCapsuleBinding(ItemStack backpack,
+												 java.util.UUID gunUuid, String code,
+												 int variant) {
+		if (!isBackpack(backpack)) {
+			return;
+		}
+		int clamped = variant == FortressCapsuleBindingData.VARIANT_SILENT_STORM
+				|| variant == FortressCapsuleBindingData.VARIANT_VERITAS
+				? variant : FortressCapsuleBindingData.VARIANT_FORTRESS;
+		StackNbt.update(backpack, nbt -> {
+			if (gunUuid == null || code == null || code.isEmpty()) {
+				nbt.remove(FORTRESS_CAPSULE_GUN_UUID);
+				nbt.remove(FORTRESS_CAPSULE_GUN_CODE);
+				nbt.remove(FORTRESS_CAPSULE_GUN_VARIANT);
+			} else {
+				nbt.putUUID(FORTRESS_CAPSULE_GUN_UUID, gunUuid);
+				nbt.putString(FORTRESS_CAPSULE_GUN_CODE, code);
+				nbt.putInt(FORTRESS_CAPSULE_GUN_VARIANT, clamped);
+			}
+		});
 	}
 
 	private static int slotValue(ItemStack backpack, String key) {

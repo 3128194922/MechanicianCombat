@@ -16,6 +16,36 @@ import javax.annotation.Nullable;
 public final class MechanicianArmorItem extends ArmorItem {
     public MechanicianArmorItem(Type type, Properties properties) { super(ArmorMaterials.NETHERITE, type, properties.stacksTo(1)); }
 
+    public static void stripEnchantments(ItemStack stack) {
+        if (stack != null && !stack.isEmpty() && stack.isEnchanted()) {
+            net.minecraft.nbt.CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove("Enchantments");
+                tag.remove("StoredEnchantments");
+            }
+        }
+    }
+
+    @Override
+    public boolean canBeDepleted() {
+        return false;
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level,
+                              net.minecraft.world.entity.Entity entity,
+                              int slot, boolean selected) {
+        super.inventoryTick(stack, level, entity, slot, selected);
+        if (!level.isClientSide) {
+            stripEnchantments(stack);
+        }
+    }
+
     /** 护甲部件系统使用的槽位分类。 */
     public MechanicianArmorPiece piece() {
         return switch (getType()) {

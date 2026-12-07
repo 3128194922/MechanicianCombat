@@ -10,10 +10,10 @@ import java.nio.charset.StandardCharsets;
 public final class ArmorModificationAssetContract {
 	public static void main(String[] args) throws Exception {
 		for (String path : new String[]{
-				"/assets/tkgun/blockstates/armor_modification_table.json",
-				"/assets/tkgun/models/block/armor_modification_table.json",
-				"/assets/tkgun/models/item/armor_modification_table.json",
-				"/assets/tkgun/textures/block/armor_modification_table.png",
+				"/assets/tkgun/blockstates/armor_dressing_station.json",
+				"/assets/tkgun/models/block/armor_dressing_station.json",
+				"/assets/tkgun/models/item/armor_dressing_station.json",
+				"/assets/tkgun/textures/block/armor_dressing_station.png",
 				"/assets/tkgun/textures/gui/container/armor_modification_table.png",
 				"/assets/tkgun/textures/gui/gui_chest.png",
 				"/assets/tkgun/models/item/undying_totem.json",
@@ -25,22 +25,22 @@ public final class ArmorModificationAssetContract {
 				"/assets/tkgun/textures/item/soul_anchor.png",
 				"/assets/tkgun/models/item/golem_dispatch_capsule.json",
 				"/assets/tkgun/textures/item/golem_dispatch_capsule.png",
-				"/data/tkgun/loot_tables/blocks/armor_modification_table.json"}) {
+				"/data/tkgun/loot_tables/blocks/armor_dressing_station.json"}) {
 			if (ArmorModificationAssetContract.class.getResource(path) == null) {
 				throw new AssertionError("missing resource: " + path);
 			}
 		}
-		JsonObject blockstate = read("/assets/tkgun/blockstates/armor_modification_table.json");
+		JsonObject blockstate = read("/assets/tkgun/blockstates/armor_dressing_station.json");
 		if (!blockstate.has("variants")) {
 			throw new AssertionError("armor table blockstate has no variants");
 		}
 		String text = blockstate.toString();
-		if (!text.contains("tkgun:block/armor_modification_table")) {
+		if (!text.contains("tkgun:block/armor_dressing_station")) {
 			throw new AssertionError("armor table blockstate does not reference its model");
 		}
-		JsonObject itemModel = read("/assets/tkgun/models/item/armor_modification_table.json");
-		if (!itemModel.has("parent")) {
-			throw new AssertionError("armor table item model has no parent");
+		JsonObject itemModel = read("/assets/tkgun/models/item/armor_dressing_station.json");
+		if (!itemModel.has("parent") && !itemModel.has("elements")) {
+			throw new AssertionError("armor station item model has no parent or elements");
 		}
 		for (String type : new String[]{
 				"com.mechaniciancombat.ArmorAbilities",

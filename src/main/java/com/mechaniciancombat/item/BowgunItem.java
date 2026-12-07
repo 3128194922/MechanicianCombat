@@ -62,6 +62,7 @@ public class BowgunItem extends Item {
 				tooltip.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
 			}
 		}
+		WeaponControlTooltips.addWeaponControls(tooltip, stack);
 	}
 
 	@Override

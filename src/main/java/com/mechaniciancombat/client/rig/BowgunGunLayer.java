@@ -48,6 +48,7 @@ public class BowgunGunLayer extends GeoRenderLayer<BowgunRig> {
         if (BowgunEffectSkillLayer.isEffect(bone.getName())) return;
         if (KineticSwordEnergyEffect.isEnergyBone(bone.getName())) return;
         if (KineticSwordRotateEffect.isEffectBone(bone.getName())) return;
+        if (ThunderHammerEffect.isEffectBone(bone.getName())) return;
         if (BowgunCloseCombatEffectLayer.isEffectBone(bone.getName())) return;
         if ("skill_1".equals(bone.getName())) {
             var state = com.mechaniciancombat.client.GunClientState.get(BowgunRig.CURRENT_PLAYER.getId());

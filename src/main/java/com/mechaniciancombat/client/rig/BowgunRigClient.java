@@ -26,6 +26,16 @@ public final class BowgunRigClient {
 		return renderer;
 	}
 
+	/** Hip-fire raise/return must finish before the local player may fire. */
+	public static boolean hipAimFireReady(int entityId) {
+		net.minecraft.client.Minecraft client =
+				net.minecraft.client.Minecraft.getInstance();
+		if (client.player == null || client.player.getId() != entityId) {
+			return true;
+		}
+		return BowgunRig.INSTANCE.hipAimFireReady();
+	}
+
 	/**
 	 * 让 GeckoLib 评估本帧枪械动画并绘制枪械与特效。
 	 *

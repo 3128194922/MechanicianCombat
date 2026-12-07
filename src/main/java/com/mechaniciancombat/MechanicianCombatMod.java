@@ -21,6 +21,7 @@ public final class MechanicianCombatMod {
         MinecraftForge.EVENT_BUS.addListener(WindChargeFallProtection::onLivingTick);
         MinecraftForge.EVENT_BUS.addListener(WindChargeFallProtection::onLivingFall);
         MinecraftForge.EVENT_BUS.addListener(TkGunServer::onSkillFall);
+        MinecraftForge.EVENT_BUS.register(ArmorDamageReduction.class);
         modBus.addListener(this::commonSetup);
     }
 

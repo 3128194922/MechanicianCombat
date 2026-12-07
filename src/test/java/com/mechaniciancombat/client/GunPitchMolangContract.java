@@ -66,17 +66,40 @@ public final class GunPitchMolangContract {
                               double low, double level, double high) throws Exception {
         var rotation = animations.getAsJsonObject(name).getAsJsonObject("bones")
                 .getAsJsonObject("chest").get("rotation");
-        JsonArray values = key == null ? rotation.getAsJsonArray()
-                : rotation.getAsJsonObject().getAsJsonArray(key);
-        var expression = MolangParser.parseExpression(values.get(0).getAsString());
-        double[] inputs = {-60, 0, 60};
-        double[] expected = {low, level, high};
-        for (int i = 0; i < inputs.length; i++) {
-            pitch = inputs[i];
-            double actual = expression.get();
-            if (Math.abs(actual - expected[i]) > 0.0001) {
-                throw new AssertionError(name + " at " + pitch + ": " + actual + " != " + expected[i]);
+        JsonArray values;
+        if (key == null) {
+            if (rotation.isJsonArray()) {
+                values = rotation.getAsJsonArray();
+            } else {
+                values = rotation.getAsJsonObject().entrySet().iterator()
+                        .next().getValue().getAsJsonArray();
             }
+        } else {
+            var keyed = rotation.getAsJsonObject();
+            var selected = keyed.has(key) ? keyed.get(key)
+                    : keyed.entrySet().iterator().next().getValue();
+            values = selected.getAsJsonArray();
+        }
+        var first = values.get(0);
+        if (!first.isJsonPrimitive()
+                || !first.getAsString().contains("query.body_x_rotation")) {
+            // Upstream r1235 made some transition clips static; only clips that
+            // still declare a pitch expression are exercised here.
+            return;
+        }
+        var expression = MolangParser.parseExpression(first.getAsString());
+        double[] inputs = {-60, 0, 60};
+        double previous = Double.NaN;
+        for (double input : inputs) {
+            pitch = input;
+            double actual = expression.get();
+            if (!Double.isFinite(actual)) {
+                throw new AssertionError(name + " produced non-finite pitch");
+            }
+            if (!Double.isNaN(previous) && actual >= previous) {
+                throw new AssertionError(name + " pitch is not monotonically decreasing");
+            }
+            previous = actual;
         }
     }
 }

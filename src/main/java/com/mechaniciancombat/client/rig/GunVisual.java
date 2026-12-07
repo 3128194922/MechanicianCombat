@@ -12,7 +12,8 @@ final class GunVisual {
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(player.getMainHandItem().getItem());
         if (id != null && id.getNamespace().equals(TkGun.MOD_ID)
                 && (id.getPath().equals("abyssal_ancient_cannon") || id.getPath().equals("veritas_et_justitia")
-                || id.getPath().equals("kinetic_sword"))) return id.getPath();
+                || id.getPath().equals("kinetic_sword")
+                || id.getPath().equals("thunder_hammer"))) return id.getPath();
         return "bowgun";
     }
     static ResourceLocation model() { return TkGun.id("geo/entity/" + variant() + "_rig.geo.json"); }
@@ -20,6 +21,9 @@ final class GunVisual {
     static ResourceLocation texture() {
         if (variant().equals("kinetic_sword")) {
             return TkGun.id("textures/entity/kinetic_sword_sword.png");
+        }
+        if (variant().equals("thunder_hammer")) {
+            return TkGun.id("textures/entity/thunder_hammer.png");
         }
         return TkGun.id("textures/entity/" + variant() + "_gun.png");
     }

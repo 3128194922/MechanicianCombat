@@ -239,6 +239,10 @@ public final class ArmorModificationTableScreenHandler extends AbstractContainer
 		return TYPE;
 	}
 
+	public BlockPos pos() {
+		return pos;
+	}
+
 	@Override
 	public void removed(Player player) {
 		syncTableState();
@@ -248,8 +252,9 @@ public final class ArmorModificationTableScreenHandler extends AbstractContainer
 
 	@Override
 	public boolean stillValid(Player player) {
-		return player.level().getBlockState(pos)
-				.is(TkGunServer.ARMOR_MODIFICATION_TABLE)
+		boolean validBlock = player.level().getBlockState(pos)
+				.is(TkGunServer.ARMOR_DRESSING_STATION);
+		return validBlock
 				&& player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D,
 						pos.getZ() + 0.5D) <= 64.0D;
 	}

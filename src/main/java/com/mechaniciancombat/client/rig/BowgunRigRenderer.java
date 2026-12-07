@@ -118,6 +118,7 @@ public class BowgunRigRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 		addRenderLayer(new BowgunCloseCombatEffectLayer(this));
 		addRenderLayer(new KineticSwordEnergyLayer(this));
 		addRenderLayer(new KineticSwordRotateEffectLayer(this));
+		addRenderLayer(new ThunderHammerEffectLayer(this));
 		addRenderLayer(new CombatBackpackRigLayer(this));
 		// 玩家本体、皮肤外层、盔甲、披风和 Curios 由 PlayerRenderer 的原版层绘制。
 		// 本 renderer 只输出枪骨架，外部 GeckoLib 盔甲继续走自己的 GeoArmorRenderer。
