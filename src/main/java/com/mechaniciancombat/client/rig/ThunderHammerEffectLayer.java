@@ -37,8 +37,10 @@ public final class ThunderHammerEffectLayer extends GeoRenderLayer<BowgunRig> {
 		VertexConsumer effect = bufferSource.getBuffer(
 				RenderType.entityTranslucentEmissive(TEXTURE));
 		for (GeoCube cube : bone.getCubes()) {
-			rig.renderCube(poseStack, rescaleUv(cube), effect, LightTexture.FULL_BRIGHT,
-					packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+			poseStack.pushPose();
+			BowgunCloseCombatEffectLayer.renderUnshadedCube(poseStack,
+					rescaleUv(cube), effect, packedOverlay);
+			poseStack.popPose();
 		}
 	}
 

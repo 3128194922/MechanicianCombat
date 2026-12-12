@@ -30,11 +30,18 @@ public final class SoulAnchorKineticAssetContract {
 		// 所以这里单独检查动能剑真正要用的骨骼。
 		Set<String> kineticBones = bones("/assets/tkgun/geo/entity/kinetic_sword_rig.geo.json");
 		for (String bone : new String[]{"body", "chest", "head", "arm_left", "arm_right",
-				"leg_left", "leg_right", "Great_sword", "Blade", "energy_effect"}) {
+				"leg_left", "leg_right", "Great_sword", "Blade", "energy_effect",
+				"EFFECT", "ATK_1", "ATK_2", "ATK_3", "ATK_4", "ATK_4-2",
+				"ATK_5", "ATK_5-2", "ATK_6", "ATK_6-2", "ATK_7", "ATK_7-2",
+				"ATK_8", "ATK_8-2"}) {
 			if (!kineticBones.contains(bone)) {
 				throw new AssertionError("kinetic sword geometry missing bone " + bone);
 			}
 		}
+		checkAnimationBones("/assets/tkgun/animations/entity/kinetic_sword_rig.animation.json",
+				"GS_ATK_1", new String[]{"EFFECT", "ATK_1", "ATK_8-2"});
+		checkAnimationBones("/assets/tkgun/animations/entity/kinetic_sword_rig.animation.json",
+				"GS_ATK_6_EX", new String[]{"EFFECT", "ATK_1", "ATK_8-2"});
 		checkAnimation("/assets/tkgun/animations/entity/soul_anchor_fpa.animation.json",
 				"/assets/tkgun/geo/entity/soul_anchor_fpa.geo.json",
 				new String[]{"ready", "throw"});
@@ -51,6 +58,9 @@ public final class SoulAnchorKineticAssetContract {
 		for (String path : new String[]{
 				"/assets/tkgun/textures/entity/kinetic_sword_sword.png",
 				"/assets/tkgun/textures/entity/kinetic_sword_energy_effect.png",
+				"/assets/tkgun/textures/entity/kinetic_sword_effect_1.png",
+				"/assets/tkgun/textures/entity/kinetic_sword_effect_2.png",
+				"/assets/tkgun/textures/entity/thunder_hammer_effect.png",
 				"/assets/tkgun/textures/entity/soul_anchor_fpa.png",
 				"/assets/tkgun/textures/entity/connect_chain.png",
 				"/assets/tkgun/textures/entity/soul_anchor_flight_0.png",
@@ -70,6 +80,28 @@ public final class SoulAnchorKineticAssetContract {
 		}
 		System.out.println("SoulAnchorKineticAssetContract: anchor and kinetic sword assets aligned");
 		checkNewEntityVertexFormatComplete();
+	}
+
+	private static void checkAnimationBones(String path, String animation,
+											String[] required) {
+		try (InputStreamReader reader = new InputStreamReader(
+				SoulAnchorKineticAssetContract.class.getResourceAsStream(path),
+				StandardCharsets.UTF_8)) {
+			JsonObject animations = JsonParser.parseReader(reader).getAsJsonObject()
+					.getAsJsonObject("animations");
+			JsonObject clip = animations.getAsJsonObject(animation);
+			if (clip == null || !clip.has("bones")) {
+				throw new AssertionError("missing animation " + animation + " in " + path);
+			}
+			Set<String> bones = clip.getAsJsonObject("bones").keySet();
+			for (String bone : required) {
+				if (!bones.contains(bone)) {
+					throw new AssertionError(animation + " missing effect bone " + bone);
+				}
+			}
+		} catch (java.io.IOException exception) {
+			throw new AssertionError("cannot read " + path, exception);
+		}
 	}
 
 	/**

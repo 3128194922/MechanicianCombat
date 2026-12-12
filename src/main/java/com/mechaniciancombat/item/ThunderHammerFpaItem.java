@@ -31,7 +31,15 @@ public final class ThunderHammerFpaItem extends Item implements GeoItem {
 				return PlayState.STOP;
 			}
 			return state.setAndContinue(rawFor(name));
-		}).setAnimationSpeedHandler(item -> ThunderHammerFirstPersonState.animationSpeed()));
+		}).setAnimationSpeedHandler(item -> ThunderHammerFirstPersonState.animationSpeed())
+				.setParticleKeyframeHandler(event -> {
+					var player = net.minecraft.client.Minecraft.getInstance().player;
+					if (player != null) {
+						com.mechaniciancombat.client.ThunderHammerParticleEvents.play(
+								player, event.getKeyframeData().getEffect(),
+								event.getKeyframeData().getLocator());
+					}
+				}));
 	}
 
 	private static RawAnimation rawFor(String name) {

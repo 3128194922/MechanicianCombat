@@ -437,3 +437,15 @@
 - 未改变开火判定、立场/热量或本地六段连击；动能剑仍保留原版准心，与雷锤当前行为一致。
 - 验证状态：`gradlew build --offline` 通过；待 `TestClient` 目视确认圈位置与遮挡。`[构建验证；玩法未验证]`
 
+### 2026-12-12：修复动能剑/雷锤攻击特效缺失
+
+- 原因：
+  - 动能剑 geo 缺少上游 r1421 的 `EFFECT` / `ATK_1..8(-2)` 挥砍面骨骼；本地 `GS_ATK_*` 动画虽然早有这些通道，但没有几何可渲染。
+  - 动能剑特效层仍使用旧 `effect_step_*` 骨骼名和旧 `kinetic_sword_rotate_effect.png`，与 r1421 的双图集不符。
+  - 雷锤第三人称 `BowgunRigRenderer` 只调用了动能剑特效采样，没有调用 `ThunderHammerEffect.apply`；且特效面用普通 `renderCube`，背面会被剔除。
+- 修复：
+  - 将 r1421 的 `EFFECT/ATK_*` 几何与动画通道增量合并进本地 geo/animation，保留本地六段、draft 与手感时序。
+  - 动能剑特效层改用 `kinetic_sword_effect_1/2.png`、`ATK_[1-8](-2)` 与双面全亮渲染；新增独立 `effectElapsed` 时钟。
+  - 雷锤第三人称补上特效采样，`effect_step_*` / `rotate_effect` 改为双面全亮；第一/第三人称粒子关键帧接入 `thunder_big` 等雷锤特效。
+- 验证状态：`gradlew build --offline` 通过；资源契约与注册表契约通过。尚未进 `TestClient` 目视确认挥砍面朝向、持续时间与遮挡。`[构建验证；视觉未验证]`
+

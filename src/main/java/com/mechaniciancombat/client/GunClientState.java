@@ -19,6 +19,8 @@ import java.util.Map;
 public final class GunClientState {
 	public static final class Entry {
 		public TkGun.State state = TkGun.State.IDLE;
+		/** 近战特效面独立时钟：不受状态机收势/hitstop 的 elapsed 影响。 */
+		public int effectElapsed;
         public boolean meleeDash, meleeReturning, meleeDashReturn, meleeReturnRun, meleeHoldOver, fortressSlide, airborneIdle;
 		/** 动能剑：双段 draft / 冲刺 ATK_5 / 跑跳 / 收势。 */
 		public boolean kineticDraft, kineticAccelerationAttack, kineticRunJump, kineticReturn;
@@ -138,6 +140,7 @@ public final class GunClientState {
 			e.state = newState;
 			e.total = payload.ticks();
 			e.elapsed = 0;
+			e.effectElapsed = 0;
 			e.shotSeq = payload.shotSeq();
 		}
         e.meleeDash = payload.meleeDash(); e.meleeReturning = payload.meleeReturning();
@@ -329,6 +332,9 @@ public final class GunClientState {
 		ENTRIES.forEach((id, e) -> {
             if (MeleeImpactClientState.freezesAnimation(id) && e.state == TkGun.State.MELEE) return;
 			if (e.active()) {
+				if (e.state == TkGun.State.MELEE) {
+					e.effectElapsed++;
+				}
 				e.elapsed++;
 				if (e.predictedRoll && ++e.predictedRollTicks > 4) {
 					// 服务端迟迟没有回 ROLL（例如闪避冷却拒绝）：撤销预测，避免模型空滚。
@@ -503,6 +509,12 @@ public final class GunClientState {
 	/** 这位玩家现在是否处于禁止右键瞄准的动作或冷却中。 */
 	public static boolean aimLocked(int entityId) {
 		return aimLocked(ENTRIES.get(entityId), ticks);
+	}
+
+	/** 近战特效面专用时钟。 */
+	public static int effectElapsed(int entityId) {
+		Entry e = ENTRIES.get(entityId);
+		return e == null ? 0 : e.effectElapsed;
 	}
 
 	static boolean aimLocked(Entry e, int now) {

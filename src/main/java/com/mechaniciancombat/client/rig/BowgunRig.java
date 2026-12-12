@@ -123,6 +123,10 @@ public final class BowgunRig implements GeoReplacedEntity {
 		if (effect == null || player == null || player.level() == null) {
 			return;
 		}
+		if (com.mechaniciancombat.client.ThunderHammerParticleEvents.play(
+				player, effect, event.getKeyframeData().getLocator())) {
+			return;
+		}
         if ("thunder".equals(effect) || "energy_converge".equals(effect) || "energy_xplo".equals(effect)) {
             String anchor = event.getKeyframeData().getLocator();
             var point = "aim".equals(anchor) ? BowgunRigRenderer.aimPosition(player.getId()) : BowgunRigRenderer.locatorPosition(player.getId());

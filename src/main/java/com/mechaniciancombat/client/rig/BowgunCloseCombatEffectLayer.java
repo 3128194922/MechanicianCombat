@@ -143,7 +143,7 @@ public final class BowgunCloseCombatEffectLayer extends GeoRenderLayer<BowgunRig
 	 * 自发光 shader 仍会乘光照；`ATK_hold_over` 的平面会转到朝下，
 	 * 所以固定法线 + 最大顶点色，保证两面一样亮。
 	 */
-	private static void renderUnshadedCube(PoseStack poseStack, GeoCube cube,
+	static void renderUnshadedCube(PoseStack poseStack, GeoCube cube,
 										   VertexConsumer buffer, int packedOverlay) {
 		Matrix4f matrix = poseStack.last().pose();
 		for (GeoQuad quad : cube.quads()) {

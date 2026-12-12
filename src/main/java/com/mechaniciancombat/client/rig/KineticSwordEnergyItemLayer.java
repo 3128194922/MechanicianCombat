@@ -1,5 +1,6 @@
 package com.mechaniciancombat.client.rig;
 
+import com.mechaniciancombat.client.KineticSwordFirstPersonState;
 import com.mechaniciancombat.item.KineticSwordFpaItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -28,7 +29,8 @@ public final class KineticSwordEnergyItemLayer extends GeoRenderLayer<KineticSwo
 				|| bone.getCubes().isEmpty() || player == null) {
 			return;
 		}
-		int colour = KineticSwordEnergyEffect.colorFor(player);
+		int colour = KineticSwordEnergyEffect.colorFor(player,
+				KineticSwordFirstPersonState.animationName(), partialTick);
 		if ((colour >>> 24) == 0) {
 			return;
 		}

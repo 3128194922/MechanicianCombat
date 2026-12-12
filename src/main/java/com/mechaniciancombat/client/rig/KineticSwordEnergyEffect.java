@@ -13,45 +13,69 @@ import software.bernie.geckolib.cache.object.GeoVertex;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 动能剑能量面（立场特效）：6 帧贴图。
- *
- * <p>只有右键开启立场后才显示；普通挥剑不再触发该特效。
- */
+/** 动能剑能量面：攻击时点亮，并在收势后淡出；立场开启期间常亮。 */
 public final class KineticSwordEnergyEffect {
 	public static final ResourceLocation TEXTURE =
 			TkGun.id("textures/entity/kinetic_sword_energy_effect.png");
 	public static final String BONE = "energy_effect";
 	private static final int FRAMES = 6;
 	private static final int FRAMES_PER_SECOND = 9;
+	private static final int HOLD_TICKS = 30;
+	private static final int FADE_TICKS = 10;
+	private static final int HIDE_TICKS = HOLD_TICKS + FADE_TICKS;
 	private static final float FRAME_SIZE = 48.0F;
 	private static final float MODEL_TEXTURE_SIZE = 64.0F;
-	private static final float MIN_UV_SPAN = 4.0F / MODEL_TEXTURE_SIZE;
-	private static final Map<Integer, Long> STANCE_STARTED_AT = new HashMap<>();
+	private static final float MIN_UV_SPAN = 0.5F / MODEL_TEXTURE_SIZE;
+	private static final Map<Integer, State> STATES = new HashMap<>();
 
 	public static boolean isEnergyBone(String name) {
 		return BONE.equals(name);
 	}
 
-	public static int colorFor(Entity entity) {
+	public static int colorFor(Entity entity, String animation, float partialTick) {
 		if (entity == null || entity.level() == null) {
 			return 0;
 		}
-		int id = entity.getId();
-		boolean stance = entity instanceof Player swordPlayer
-				&& TkGun.isKineticSword(swordPlayer)
-				&& GunClientState.kineticStance(id);
-		if (!stance) {
-			STANCE_STARTED_AT.remove(id);
+		if (KineticSwordRotateEffect.isVisible(entity, animation, partialTick)) {
 			return 0;
 		}
-		// 立场开启期间能量面常亮；记录起始时刻只用于推进 6 帧序列。
-		STANCE_STARTED_AT.putIfAbsent(id, entity.level().getGameTime());
-		return 0xFFFFFFFF;
+		int id = entity.getId();
+		boolean stance = entity instanceof Player player
+				&& TkGun.isKineticSword(player)
+				&& GunClientState.kineticStance(id);
+		if (stance) {
+			return 0xFFFFFFFF;
+		}
+		long now = entity.level().getGameTime();
+		boolean attacking = entity instanceof Player player
+				&& TkGun.isKineticSword(player)
+				&& isAttackState(id);
+		State state = STATES.get(id);
+		if (attacking) {
+			state = state == null ? new State(now, now)
+					: new State(state.startedAt(), now);
+			STATES.put(id, state);
+			return 0xFFFFFFFF;
+		}
+		if (state == null) {
+			return 0;
+		}
+		long elapsed = now - state.lastAttackAt();
+		if (elapsed >= HIDE_TICKS) {
+			STATES.remove(id);
+			return 0;
+		}
+		if (elapsed < HOLD_TICKS) {
+			return 0xFFFFFFFF;
+		}
+		float fade = 1.0F - (elapsed - HOLD_TICKS) / (float) FADE_TICKS;
+		int alpha = Math.max(0, Math.min(255, Math.round(fade * 255.0F)));
+		return alpha << 24 | 0x00FFFFFF;
 	}
 
-	public static boolean applyVisibility(GeoBone bone, Entity entity) {
-		int colour = colorFor(entity);
+	public static boolean applyVisibility(GeoBone bone, Entity entity,
+										  String animation, float partialTick) {
+		int colour = colorFor(entity, animation, partialTick);
 		boolean visible = (colour >>> 24) > 0;
 		float scale = visible ? 1.0F : 1.0E-4F;
 		bone.setScaleX(scale);
@@ -64,11 +88,11 @@ public final class KineticSwordEnergyEffect {
 		if (entity == null || entity.level() == null) {
 			return 0;
 		}
-		Long startedAt = STANCE_STARTED_AT.get(entity.getId());
-		if (startedAt == null) {
+		State state = STATES.get(entity.getId());
+		if (state == null) {
 			return 0;
 		}
-		long elapsed = entity.level().getGameTime() - startedAt;
+		long elapsed = entity.level().getGameTime() - state.startedAt();
 		long animationFrame = elapsed * FRAMES_PER_SECOND / 20L;
 		return (int) Math.floorMod(animationFrame, (long) FRAMES);
 	}
@@ -106,6 +130,14 @@ public final class KineticSwordEnergyEffect {
 		}
 		return new GeoCube(remapped, cube.pivot(), cube.rotation(), cube.size(),
 				cube.inflate(), cube.mirror());
+	}
+
+	private static boolean isAttackState(int playerId) {
+		GunClientState.Entry entry = GunClientState.get(playerId);
+		return entry != null && entry.state == TkGun.State.MELEE;
+	}
+
+	private record State(long startedAt, long lastAttackAt) {
 	}
 
 	private KineticSwordEnergyEffect() {

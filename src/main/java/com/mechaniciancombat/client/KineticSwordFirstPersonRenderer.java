@@ -103,7 +103,8 @@ public final class KineticSwordFirstPersonRenderer extends GeoItemRenderer<Kinet
 		}
 		if (KineticSwordEnergyEffect.isEnergyBone(bone.getName())
 				&& Minecraft.getInstance().player != null) {
-			KineticSwordEnergyEffect.applyVisibility(bone, Minecraft.getInstance().player);
+			KineticSwordEnergyEffect.applyVisibility(bone, Minecraft.getInstance().player,
+					KineticSwordFirstPersonState.animationName(), partialTick);
 		}
 		super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer,
 				isReRender, partialTick, LightTexture.FULL_BRIGHT, packedOverlay,

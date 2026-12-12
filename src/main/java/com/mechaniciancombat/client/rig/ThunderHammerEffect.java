@@ -41,7 +41,7 @@ public final class ThunderHammerEffect {
 			return;
 		}
 		BoneChannels channels = channels(animation, bone.getName());
-		double seconds = (entry.elapsed + partialTick) / 20.0D;
+		double seconds = (GunClientState.effectElapsed(entity.getId()) + partialTick) / 20.0D;
 		Vec3 rotation = sample(channels == null ? null : channels.rotation(), seconds);
 		if (rotation != null) {
 			bone.setRotX((float) Math.toRadians(rotation.x()));

@@ -1061,6 +1061,7 @@ public final class TkGunClient {
 			SoulAnchorRopeRenderer.clear();
 			com.mechaniciancombat.client.ArmorAbilityClientState.reset();
 			SoulChainClientState.clear();
+			ThunderHammerParticleEvents.clear();
 			HelmetClientState.reset();
 			HunterSpearSkillClientState.reset();
 			return;
