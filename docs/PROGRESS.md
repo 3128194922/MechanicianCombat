@@ -465,3 +465,12 @@
 - 动能剑动作与挥剑音效匹配：动能剑不再在每次起手时写死一声 `great_sword_slash`，改为读取动画 `sound_effects` 时间线；第 2/3 轮加速、draft、`_back-idle`、`GS_ATK_5` 与翻滚六连斩都按同一倍速换算。第三人称、第一人称与特效时钟统一使用 `attackAnimationSpeed(...)`，避免动作已结束、声音/挥砍面还在后面。
 - 验证状态：`gradlew build --offline` 通过（含 `RegistryAssetContract`、`SoulAnchorKineticAssetContract` 等 30+ 静态契约）；新增 sounds.json 反向检查，所有 `SND_*` 与 `KEYFRAME_SOUNDS` 均已注册。尚未启动 `TestClient` 复听/目视确认。`[构建验证；音效与动作实机未验证]`
 
+### 2026-12-12：修复动能剑最后几段刀光被倍速跳帧吞掉（0.6.4 追加）
+
+- 现象：第 4/5/6 段连续挥剑时，尤其第 2/3 轮加速后，刀光特效面完全不出现。
+- 原因：第 2/3 轮的实际状态长度会被压到 3 tick / 1 tick，`effectElapsed` 仍按 1 tick 采样；
+  作者埋的 `ATK_*` scale 窗口只有 1–2 帧，可能整段落在两次采样之间，`sample(...)` 只读到窗口后的 0。
+- 修复：`KineticSwordRotateEffect` 的 scale 采样改为回看一个 tick 对应的动画时间，
+  只要区间内出现过非零 scale 就维持这一帧的刀光；第一/第三人称共用同一采样器。
+- 验证状态：`gradlew build --offline` 通过；部署 SHA256 `871F77E6CBB959477E5070E2AA6F8248B144B664704822164254B43E9D427DA1`。尚未进 `TestClient` 目视确认最后三段刀光。`[构建验证；视觉未验证]`
+

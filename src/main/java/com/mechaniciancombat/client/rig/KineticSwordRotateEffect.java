@@ -48,7 +48,9 @@ public final class KineticSwordRotateEffect {
 				continue;
 			}
 			BoneChannels channels = channels(animation, bone);
-			Vec3 scale = sample(channels == null ? null : channels.scale(), seconds);
+			Vec3 scale = sampleScaleForInterval(
+					channels == null ? null : channels.scale(), seconds,
+					effectStepSeconds(entry));
 			if (scale != null && Math.abs(scale.x()) > 1.0E-4F
 					&& Math.abs(scale.y()) > 1.0E-4F
 					&& Math.abs(scale.z()) > 1.0E-4F) {
@@ -86,7 +88,9 @@ public final class KineticSwordRotateEffect {
 			bone.setPosY(position.y());
 			bone.setPosZ(position.z());
 		}
-		Vec3 scale = sample(channels == null ? null : channels.scale(), seconds);
+		Vec3 scale = sampleScaleForInterval(
+				channels == null ? null : channels.scale(), seconds,
+				effectStepSeconds(entry));
 		setScale(bone, scale == null
 				? ("EFFECT".equals(bone.getName()) ? ONE : ZERO) : scale);
 	}
@@ -204,6 +208,45 @@ public final class KineticSwordRotateEffect {
 		}
 		var frame = frames.floorEntry(seconds);
 		return frame == null ? frames.firstEntry().getValue() : frame.getValue();
+	}
+
+	/**
+	 * 服务端会把第 2/3 轮连段压到 3 甚至 1 tick，特效窗口可能整段落在两次
+	 * 客户端采样之间。这里回看一个 tick 对应的动画时间，只要区间内出现过
+	 * 非零 scale 就维持这一帧的特效，避免最后几段刀光被“跳帧”吞掉。
+	 */
+	private static Vec3 sampleScaleForInterval(TreeMap<Double, Vec3> frames,
+											   double seconds, double stepSeconds) {
+		Vec3 current = sample(frames, seconds);
+		if (current != null && !isZero(current)) {
+			return current;
+		}
+		if (frames == null || frames.isEmpty() || stepSeconds <= 0.0D) {
+			return current;
+		}
+		double from = Math.max(0.0D, seconds - stepSeconds);
+		if (from >= seconds) {
+			return current;
+		}
+		Vec3 visible = null;
+		for (Vec3 value : frames.subMap(from, true, seconds, true).values()) {
+			if (!isZero(value)) {
+				visible = value;
+			}
+		}
+		return visible != null ? visible : current;
+	}
+
+	private static double effectStepSeconds(GunClientState.Entry entry) {
+		return com.mechaniciancombat.client.KineticSwordFirstPersonState
+				.attackAnimationSpeed(entry) / 20.0D;
+	}
+
+	private static boolean isZero(Vec3 value) {
+		return value == null
+				|| (Math.abs(value.x()) <= 1.0E-4F
+				&& Math.abs(value.y()) <= 1.0E-4F
+				&& Math.abs(value.z()) <= 1.0E-4F);
 	}
 
 	private record BoneChannels(TreeMap<Double, Vec3> rotation,
