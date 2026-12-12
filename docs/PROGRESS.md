@@ -431,3 +431,9 @@
 - 部署：`Deploy-Mod.ps1` 已写入开发端与 TestClient，jar 为 `2MechanicianCombat-1.20.1-0.6.0-r1421-porting.jar`，两端 SHA256 `9EA85E1F31F1F6277500500B433147E1E9E813D2742A7A8F4B69D7C23F3B96B0`。
 - GameTest 日志中的旧注册表告警来自历史测试存档仍引用已删除的两张改装台（`armor_modification_table` / `backpack_modification_table`），不是本轮新增类加载失败；测试端新世界无此问题。
 
+### 2026-12-12：动能剑复用雷锤枪口指示器
+
+- 用户要求动力剑与动力锤一样显示枪口指示器；`GunReticle` 不再对动能剑提前返回，改用与雷锤相同的“实际落点圈 + 自绘 X 准心”路径。
+- 未改变开火判定、立场/热量或本地六段连击；动能剑仍保留原版准心，与雷锤当前行为一致。
+- 验证状态：`gradlew build --offline` 通过；待 `TestClient` 目视确认圈位置与遮挡。`[构建验证；玩法未验证]`
+

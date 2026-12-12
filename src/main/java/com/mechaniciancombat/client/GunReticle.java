@@ -57,10 +57,6 @@ public final class GunReticle {
 		if (!TkGun.holdingGun(client.player)) {
 			return;
 		}
-		// 动能剑没有枪口/落点，不画枪械准星圈。
-		if (TkGun.isKineticSword(client.player)) {
-			return;
-		}
 		int centerX = context.guiWidth() / 2;
 		int centerY = context.guiHeight() / 2;
 		drawMuzzleReticle(context);
