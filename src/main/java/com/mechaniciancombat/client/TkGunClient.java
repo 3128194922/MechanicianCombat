@@ -830,8 +830,8 @@ public final class TkGunClient {
 		event.registerSpriteSet(TkGunParticles.CUTTING_EXPLO, EnergyParticle.CuttingFactory::new);
 		event.registerSpriteSet(TkGunParticles.SONIC_BOOM, EnergyParticle.SonicBoomFactory::new);
         event.registerSpriteSet(TkGunParticles.THUNDER, ThunderParticle.Factory::new);
-		event.registerSpriteSet(TkGunParticles.THUNDER_BIG, ThunderParticle.Factory::new);
-		event.registerSpriteSet(TkGunParticles.THUNDER_BIG_CHARGE, ThunderParticle.Factory::new);
+		event.registerSpriteSet(TkGunParticles.THUNDER_BIG, ThunderBigParticle.Factory::new);
+		event.registerSpriteSet(TkGunParticles.THUNDER_BIG_CHARGE, ThunderBigChargeParticle.Factory::new);
 		event.registerSpriteSet(TkGunParticles.EX_LAUNCH_CONVERGE, EnergyParticle.HitFactory::new);
 		event.registerSpriteSet(TkGunParticles.MORTAR_AIRBURST, EnergyParticle.HitFactory::new);
 		event.registerSpriteSet(TkGunParticles.GRAPESHOT_IMPACT, EnergyParticle.GrapeshotImpactFactory::new);

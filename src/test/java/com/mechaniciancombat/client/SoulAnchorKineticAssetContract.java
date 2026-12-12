@@ -72,6 +72,9 @@ public final class SoulAnchorKineticAssetContract {
 				"/assets/tkgun/models/item/kinetic_sword_fpa_model.json",
 				"/assets/tkgun/models/item/soul_anchor_fpa_model.json",
 				"/assets/tkgun/models/item/soul_anchor_projectile_model.json",
+				"/assets/tkgun/particles/thunder.json",
+				"/assets/tkgun/particles/thunder_big.json",
+				"/assets/tkgun/particles/thunder_big_charge.json",
 				"/assets/tkgun/sounds/chain.ogg",
 				"/assets/tkgun/sounds/great_sword_slash.ogg"}) {
 			if (SoulAnchorKineticAssetContract.class.getResource(path) == null) {

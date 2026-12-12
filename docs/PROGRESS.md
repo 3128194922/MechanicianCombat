@@ -449,3 +449,10 @@
   - 雷锤第三人称补上特效采样，`effect_step_*` / `rotate_effect` 改为双面全亮；第一/第三人称粒子关键帧接入 `thunder_big` 等雷锤特效。
 - 验证状态：`gradlew build --offline` 通过；资源契约与注册表契约通过。尚未进 `TestClient` 目视确认挥砍面朝向、持续时间与遮挡。`[构建验证；视觉未验证]`
 
+### 2026-12-12：修复雷锤 GH-EX 大雷粒子崩溃
+
+- 崩溃：`ThunderParticle.updateSprite` 在 `GH-EX stage3/4` 触发 `thunder_big` 时抛 NPE；`ParticleEngine$MutableSpriteSet` 的贴图列表为空，导致客户端崩溃。
+- 原因：`tkgun:thunder_big` 已注册并在关键帧中调用，但缺少 `assets/tkgun/particles/thunder_big.json`；同时大雷错误复用了 7 帧小雷 `ThunderParticle`。
+- 修复：补齐 `thunder_big.json` 的 27 帧贴图清单；新增 `ThunderBigParticle`（随机使用两套 `big_thunder` 9 帧）与 `ThunderBigChargeParticle`（9 帧蓄力雷），分别注册到 `THUNDER_BIG` / `THUNDER_BIG_CHARGE`。
+- 验证状态：`gradlew build --offline` 通过；资源契约新增雷粒子 JSON 检查。尚未在 `TestClient` 复现 GH-EX 并确认无崩溃。`[构建验证；实机未验证]`
+
