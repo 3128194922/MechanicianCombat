@@ -7568,6 +7568,11 @@ public class TkGunServer {
 	 */
 	private static void resetCombatStateForWeaponSwitch(MinecraftServer server,
 			ServerPlayer player, PState st, long now) {
+		boolean ownedNoGravity = st.state == TkGun.State.SKILL_JUMP
+				|| st.state == TkGun.State.FALL_ATTACK
+				|| st.state == TkGun.State.FALL_ATTACK_RECOVERY
+				|| st.kineticSwordExLaunched
+				|| st.kineticSwordSpecial >= TkGun.KINETIC_SWORD_SPECIAL_EX;
 		st.state = TkGun.State.IDLE;
 		st.stateStarted = now;
 		st.stateUntil = 0L;
@@ -7623,7 +7628,9 @@ public class TkGunServer {
 		st.thunderHammerMoveTraveled = 0.0D;
 		player.stopUsingItem();
 		player.setSprinting(false);
-		player.setNoGravity(false);
+		if (ownedNoGravity) {
+			player.setNoGravity(false);
+		}
 		player.fallDistance = 0.0F;
 		Vec3 velocity = player.getDeltaMovement();
 		player.setDeltaMovement(0.0D, Math.min(0.0D, velocity.y), 0.0D);
