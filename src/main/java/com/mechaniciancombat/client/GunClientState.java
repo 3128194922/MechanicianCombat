@@ -406,6 +406,23 @@ public final class GunClientState {
 		kineticComboLockedYaw = 0.0F;
 	}
 
+	/**
+	 * Switching between two guns must immediately discard the previous
+	 * weapon's melee pose. Without this the client keeps rendering the old
+	 * special animation until the next authoritative state packet arrives.
+	 */
+	public static void onWeaponChanged(int entityId) {
+		Entry e = ENTRIES.get(entityId);
+		if (e == null) {
+			return;
+		}
+		if (e.state == TkGun.State.MELEE || e.kineticRollCombo
+				|| e.thunderHammerExHolding || e.thunderHammerExAttack
+				|| e.thunderHammerExReturning) {
+			onGunReleased(entityId);
+		}
+	}
+
 	/** 状态 -> 要播的动画名（null = 这一帧交给别的 mod 的层 / 别的逻辑）。 */
 	public static String animationName(int entityId) {
 		Entry e = ENTRIES.get(entityId);

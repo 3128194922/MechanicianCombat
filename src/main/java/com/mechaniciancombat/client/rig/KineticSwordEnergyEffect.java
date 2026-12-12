@@ -10,23 +10,16 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 
-import java.util.HashMap;
-import java.util.Map;
-
-/** 动能剑能量面：攻击时点亮，并在收势后淡出；立场开启期间常亮。 */
+/** 动能剑能量面：只在分解立场开启期间显示并持续播放 6 帧动画。 */
 public final class KineticSwordEnergyEffect {
 	public static final ResourceLocation TEXTURE =
 			TkGun.id("textures/entity/kinetic_sword_energy_effect.png");
 	public static final String BONE = "energy_effect";
 	private static final int FRAMES = 6;
 	private static final int FRAMES_PER_SECOND = 9;
-	private static final int HOLD_TICKS = 30;
-	private static final int FADE_TICKS = 10;
-	private static final int HIDE_TICKS = HOLD_TICKS + FADE_TICKS;
 	private static final float FRAME_SIZE = 48.0F;
 	private static final float MODEL_TEXTURE_SIZE = 64.0F;
 	private static final float MIN_UV_SPAN = 0.5F / MODEL_TEXTURE_SIZE;
-	private static final Map<Integer, State> STATES = new HashMap<>();
 
 	public static boolean isEnergyBone(String name) {
 		return BONE.equals(name);
@@ -39,38 +32,12 @@ public final class KineticSwordEnergyEffect {
 		if (KineticSwordRotateEffect.isVisible(entity, animation, partialTick)) {
 			return 0;
 		}
-		int id = entity.getId();
-		boolean stance = entity instanceof Player player
+		// 用户要求：未开启分解立场时不得显示能量面（攻击挥砍由
+		// KineticSwordRotateEffect 的 ATK_* 特效面负责）。
+		return entity instanceof Player player
 				&& TkGun.isKineticSword(player)
-				&& GunClientState.kineticStance(id);
-		if (stance) {
-			return 0xFFFFFFFF;
-		}
-		long now = entity.level().getGameTime();
-		boolean attacking = entity instanceof Player player
-				&& TkGun.isKineticSword(player)
-				&& isAttackState(id);
-		State state = STATES.get(id);
-		if (attacking) {
-			state = state == null ? new State(now, now)
-					: new State(state.startedAt(), now);
-			STATES.put(id, state);
-			return 0xFFFFFFFF;
-		}
-		if (state == null) {
-			return 0;
-		}
-		long elapsed = now - state.lastAttackAt();
-		if (elapsed >= HIDE_TICKS) {
-			STATES.remove(id);
-			return 0;
-		}
-		if (elapsed < HOLD_TICKS) {
-			return 0xFFFFFFFF;
-		}
-		float fade = 1.0F - (elapsed - HOLD_TICKS) / (float) FADE_TICKS;
-		int alpha = Math.max(0, Math.min(255, Math.round(fade * 255.0F)));
-		return alpha << 24 | 0x00FFFFFF;
+				&& GunClientState.kineticStance(entity.getId())
+				? 0xFFFFFFFF : 0;
 	}
 
 	public static boolean applyVisibility(GeoBone bone, Entity entity,
@@ -88,11 +55,13 @@ public final class KineticSwordEnergyEffect {
 		if (entity == null || entity.level() == null) {
 			return 0;
 		}
-		State state = STATES.get(entity.getId());
-		if (state == null) {
+		if (!(entity instanceof Player player) || !TkGun.isKineticSword(player)
+				|| !GunClientState.kineticStance(entity.getId())) {
 			return 0;
 		}
-		long elapsed = entity.level().getGameTime() - state.startedAt();
+		// 立场开启期间必须持续走帧；旧实现只在攻击时记录起始 tick，
+		// 常驻立场会永远停在第 0 帧，看起来就是“能量面动画停滞”。
+		long elapsed = entity.level().getGameTime();
 		long animationFrame = elapsed * FRAMES_PER_SECOND / 20L;
 		return (int) Math.floorMod(animationFrame, (long) FRAMES);
 	}
@@ -130,14 +99,6 @@ public final class KineticSwordEnergyEffect {
 		}
 		return new GeoCube(remapped, cube.pivot(), cube.rotation(), cube.size(),
 				cube.inflate(), cube.mirror());
-	}
-
-	private static boolean isAttackState(int playerId) {
-		GunClientState.Entry entry = GunClientState.get(playerId);
-		return entry != null && entry.state == TkGun.State.MELEE;
-	}
-
-	private record State(long startedAt, long lastAttackAt) {
 	}
 
 	private KineticSwordEnergyEffect() {

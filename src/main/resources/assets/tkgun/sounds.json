@@ -479,6 +479,70 @@
       }
     ]
   },
+  "glaive_slash2": {
+    "sounds": [
+      {
+        "name": "tkgun:glaive_slash2",
+        "stream": false
+      }
+    ]
+  },
+  "double_axe_swing1": {
+    "sounds": [
+      {
+        "name": "tkgun:double_axe_swing1",
+        "stream": false
+      }
+    ]
+  },
+  "claymore_swing": {
+    "sounds": [
+      {
+        "name": "tkgun:claymore_swing",
+        "stream": false
+      }
+    ]
+  },
+  "anchor_slam1": {
+    "sounds": [
+      {
+        "name": "tkgun:anchor_slam1",
+        "stream": false
+      }
+    ]
+  },
+  "smash_air1": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_air1",
+        "stream": false
+      }
+    ]
+  },
+  "smash_ground4": {
+    "sounds": [
+      {
+        "name": "tkgun:smash_ground4",
+        "stream": false
+      }
+    ]
+  },
+  "sword_heat": {
+    "sounds": [
+      {
+        "name": "tkgun:sword_heat",
+        "stream": false
+      }
+    ]
+  },
+  "current": {
+    "sounds": [
+      {
+        "name": "tkgun:current",
+        "stream": false
+      }
+    ]
+  },
   "backpack_lock_on": {
     "sounds": [
       {

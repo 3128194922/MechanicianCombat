@@ -358,6 +358,13 @@ public final class BowgunRig implements GeoReplacedEntity {
 		if (currentAnimationName != null && currentAnimationName.startsWith("walk_")) {
 			return TkGunClient.walkAnimationSpeed(player.getId());
 		}
+		// 动能剑的连段在服务端会被缩短（第 2/3 轮加速、翻滚六连斩 2 倍速）；
+		// 第三人称必须与第一人称/特效使用同一倍速，否则动作与挥剑声、特效错位。
+		if (TkGun.isKineticSword(player) && currentAnimationName != null
+				&& currentAnimationName.startsWith("GS_ATK_")) {
+			return com.mechaniciancombat.client.KineticSwordFirstPersonState
+					.attackAnimationSpeed(GunClientState.get(player.getId()));
+		}
 		// 架枪三档（慢/快/滑铲抢枪）都写在 GunClientState.speedFor 里，和 TkGun.AIM_TICKS_* 一套数
 		return GunClientState.speedFor(player.getId());
 	}

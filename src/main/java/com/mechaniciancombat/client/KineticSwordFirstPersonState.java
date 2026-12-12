@@ -108,17 +108,35 @@ public final class KineticSwordFirstPersonState {
 		}
 		// r993/r994：近战片段按"基础时长 / 本段实际时长"调速，加速段与 draft 保持 1.0。
 		if (name.startsWith("GS_ATK_") && gun != null) {
-			if (gun.kineticAccelerationAttack || gun.kineticDraft) {
-				return 1.0D;
-			}
-			if (gun.kineticSwordSpecial > 0) {
-				return TkGun.kineticSwordSpecialTicks(gun.kineticSwordSpecial)
-						/ (double) Math.max(1, gun.total);
-			}
-			if (gun.state == TkGun.State.MELEE && gun.shotIndex >= 2 && gun.shotIndex <= 5) {
-				int baseTicks = TkGun.KINETIC_SWORD_ATTACK_TICKS[gun.shotIndex - 1];
-				return baseTicks / (double) Math.max(1, gun.total);
-			}
+			return attackAnimationSpeed(gun);
+		}
+		return 1.0D;
+	}
+
+	/**
+	 * Shared by both first-person and third-person kinetic sword animation, plus
+	 * the slash-effect clock. The server shortens later combo rounds, so all
+	 * three must use the same multiplier or the sound/effect lags the pose.
+	 */
+	public static double attackAnimationSpeed(GunClientState.Entry gun) {
+		if (gun == null) {
+			return 1.0D;
+		}
+		if (gun.kineticRollCombo) {
+			return TkGun.KINETIC_SWORD_ROLL_COMBO_SPEED;
+		}
+		if (gun.kineticAccelerationAttack || gun.kineticDraft) {
+			return 1.0D;
+		}
+		if (gun.kineticSwordSpecial == TkGun.KINETIC_SWORD_SPECIAL_EX
+				&& gun.kineticSwordExHit) {
+			return TkGun.KINETIC_SWORD_EX_HIT_ANIM_SPEED;
+		}
+		if (gun.state == TkGun.State.MELEE && !gun.meleeReturning
+				&& gun.kineticSwordSpecial <= 0
+				&& gun.shotIndex >= 2 && gun.shotIndex <= 5) {
+			int baseTicks = TkGun.KINETIC_SWORD_ATTACK_TICKS[gun.shotIndex - 1];
+			return baseTicks / (double) Math.max(1, gun.total);
 		}
 		return 1.0D;
 	}

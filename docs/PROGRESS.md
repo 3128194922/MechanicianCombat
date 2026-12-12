@@ -456,3 +456,12 @@
 - 修复：补齐 `thunder_big.json` 的 27 帧贴图清单；新增 `ThunderBigParticle`（随机使用两套 `big_thunder` 9 帧）与 `ThunderBigChargeParticle`（9 帧蓄力雷），分别注册到 `THUNDER_BIG` / `THUNDER_BIG_CHARGE`。
 - 验证状态：`gradlew build --offline` 通过；资源契约新增雷粒子 JSON 检查。尚未在 `TestClient` 复现 GH-EX 并确认无崩溃。`[构建验证；实机未验证]`
 
+### 2026-12-12：修复枢德之裁/动能剑音效、换武器动作与立场能量面（0.6.4）
+
+- 枢德之裁攻击无音效：`sounds.json` 漏注册 `glaive_slash2`、`double_axe_swing1`、`claymore_swing`、`anchor_slam1`、`smash_air1`、`smash_ground4`、`sword_heat`、`current` 八个事件；ogg 文件存在但客户端解析为 unknown soundEvent。已补齐注册，并把 `magic_wind_1.mp3` 接入 `KEYFRAME_SOUNDS` 供 `GS_ATK_6_EX` 使用。
+- 冲刺后左键特殊攻击：旧缓冲只有 8 tick，短于本地 `ROLL + roll_to_idle`；且 `kineticSwordDodgeBoost` 在站定时被清掉后，缓冲攻击也不再兑现。现在翻滚期间先记账，缓冲延长到 20 tick，回到 IDLE 后直接进入 `GS_ATK_5` 加速攻击；同时不再要求起手瞬间仍有速度。
+- 从枢德之裁切换动力锤后卡动作：服务端只按“状态自然到期”收尾，未识别武器已换。现在每 tick 记录主手物品 id，换武器时清空上一把武器的 MELEE / 翻滚 / 跃迁 / 雷锤 EX 状态并广播 IDLE；客户端同步清理旧近战镜像，不再保持特殊姿势。
+- 未开启分解立场仍显示能量面 / 立场动画停滞：能量面改为只在 `kineticStance` 为真时显示，并用世界 tick 连续播放 6 帧；关闭立场立即隐藏，攻击挥砍仍由 `ATK_*` 特效面负责。
+- 动能剑动作与挥剑音效匹配：动能剑不再在每次起手时写死一声 `great_sword_slash`，改为读取动画 `sound_effects` 时间线；第 2/3 轮加速、draft、`_back-idle`、`GS_ATK_5` 与翻滚六连斩都按同一倍速换算。第三人称、第一人称与特效时钟统一使用 `attackAnimationSpeed(...)`，避免动作已结束、声音/挥砍面还在后面。
+- 验证状态：`gradlew build --offline` 通过（含 `RegistryAssetContract`、`SoulAnchorKineticAssetContract` 等 30+ 静态契约）；新增 sounds.json 反向检查，所有 `SND_*` 与 `KEYFRAME_SOUNDS` 均已注册。尚未启动 `TestClient` 复听/目视确认。`[构建验证；音效与动作实机未验证]`
+

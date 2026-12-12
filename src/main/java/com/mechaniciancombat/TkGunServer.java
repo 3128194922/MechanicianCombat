@@ -418,6 +418,8 @@ public class TkGunServer {
 		public double fireDy;
 		public double fireDz;
 		public boolean fireMuzzleOk;
+		/** 上一 tick 的主手物品 id：换武器时清掉上一把武器遗留的攻击动作。 */
+		public String heldWeaponId = "";
 		/** 上一 tick 是否持枪：重新持枪时广播一次权威弹匣状态。 */
 		public boolean heldGunLastTick;
 		// —— 动画音效关键帧（GunSoundPayload 报过来、服务端广播给附近所有人）的每 tick 额度桶 ——
@@ -3635,6 +3637,7 @@ public class TkGunServer {
         boolean holdOverReturn = st.meleeHoldOver;
         st.meleeReturning = true; st.meleeDashReturn = dash; st.meleeReturnRun = dash && run;
         st.meleeHoldOver = false; st.meleeDash = false; st.meleeHitDone = true; st.meleeQueued = false;
+		st.meleeSoundMask = 0;
         st.shotIndex = Math.max(1, Math.min(4, step)); st.shotSeq++;
         // ATK_hold_over 有作者专门的 0.375s 收势（ATK_holdover_to_idle），
         // 不能套普通 0.25s 的 ATK4_to_idle。
@@ -3652,7 +3655,8 @@ public class TkGunServer {
         st.lastMeleeAt = now; st.deployed = false; GunStateMachine.clearDash(player, st);
         player.zza = 0; player.xxa = 0;
         setState(player.getServer(), player, TkGun.State.MELEE, 13);
-        playSound(player, TkGun.id("sword_heat"), .8F, 1);
+		playMeleeAnimationSounds(player, st, "ATK_run", 0.0D);
+		playSound(player, TkGun.id("sword_heat"), .8F, 1);
         performMeleeHit(player, st, 2, true);
         Vec3 v = player.getDeltaMovement(); player.setDeltaMovement(st.meleeDirX * .92D, v.y, st.meleeDirZ * .92D); player.hurtMarked = true;
     }
@@ -3692,6 +3696,42 @@ public class TkGunServer {
                 playSound(player, sound.id(), sound.volume(), sound.pitch());
             }
         }
+    }
+
+    /**
+     * 动能剑的动画会按服务端状态长度压缩（第 2/3 轮加速、翻滚六连斩 2 倍速），
+     * 音效时间线必须用同一倍速换算，否者挥剑声会晚于动作。
+     */
+    private static void playKineticSwordAnimationSounds(ServerPlayer player, PState st,
+                                                        String animation, long elapsedTicks) {
+        double speed = kineticSwordAnimationSpeed(st, animation);
+        playMeleeAnimationSounds(player, st, animation,
+                Math.max(0L, elapsedTicks) / 20.0D * speed);
+    }
+
+    private static double kineticSwordAnimationSpeed(PState st, String animation) {
+        if (animation == null) {
+            return 1.0D;
+        }
+        if (st.kineticSwordRollCombo) {
+            return TkGun.KINETIC_SWORD_ROLL_COMBO_SPEED;
+        }
+        if (st.kineticSwordAccelerationAttack || st.kineticSwordDraft) {
+            return 1.0D;
+        }
+        if (st.state == TkGun.State.MELEE && !st.meleeReturning
+                && st.kineticSwordSpecial <= 0
+                && st.meleeCombo >= 2 && st.meleeCombo <= 5) {
+            int baseTicks = TkGun.KINETIC_SWORD_ATTACK_TICKS[st.meleeCombo - 1];
+            int actualTicks = TkGun.kineticSwordAttackTicks(
+                    st.meleeCombo, st.kineticSwordRound);
+            return baseTicks / (double) Math.max(1, actualTicks);
+        }
+        if (st.kineticSwordSpecial == TkGun.KINETIC_SWORD_SPECIAL_EX
+                && st.kineticSwordExHitDealt) {
+            return TkGun.KINETIC_SWORD_EX_HIT_ANIM_SPEED;
+        }
+        return 1.0D;
     }
 
     private record MeleeSoundCue(double seconds, String key) {
@@ -3778,6 +3818,7 @@ public class TkGunServer {
         long elapsed = now - st.stateStarted;
         if (!st.meleeDash) playMeleeSounds(player, st, Math.max(0, elapsed));
         if (st.meleeDash) {
+            playMeleeAnimationSounds(player, st, "ATK_run", Math.max(0, elapsed) / 20.0D);
             player.zza = 0; player.xxa = 0; Vec3 v = player.getDeltaMovement();
             if (elapsed >= 10) {
                 if (!st.meleeHitDone) { st.meleeHitDone = true; performMeleeHit(player, st, 2, true); }
@@ -4266,13 +4307,12 @@ public class TkGunServer {
         if (!pressed) {
             return;
         }
-        if (!player.onGround() || player.isUsingItem()) {
-            return;
-        }
-        boolean sprintAttackIntent = st.kineticSwordDodgeBoost
-                && (st.kineticSwordMoveInput || player.getDeltaMovement().horizontalDistance() > 0.03D);
+        // 翻滚刚结束的 roll_to_idle 也有 6 tick，8 tick 的旧缓冲会在
+        // “冲刺后立刻左键”时过期；这里先记账，等状态回到 IDLE 再兑现。
+        boolean sprintAttackIntent = st.kineticSwordDodgeBoost;
         if (sprintAttackIntent) {
-            st.kineticSwordSprintAttackQueuedUntil = now + 8L;
+            st.kineticSwordSprintAttackQueuedUntil =
+                    now + TkGun.KINETIC_SWORD_SPRINT_ATTACK_BUFFER_TICKS;
             if (st.state == TkGun.State.IDLE) {
                 beginKineticSwordAccelerationAttack(player, st, now);
                 return;
@@ -4280,6 +4320,9 @@ public class TkGunServer {
             if (st.state == TkGun.State.ROLL || st.state == TkGun.State.ROLL_TO_IDLE) {
                 return;
             }
+        }
+        if (!player.onGround() || player.isUsingItem()) {
+            return;
         }
         if (st.state == TkGun.State.MELEE) {
             if (st.kineticSwordAttack && !st.kineticSwordReturn) {
@@ -4384,6 +4427,7 @@ public class TkGunServer {
         st.meleeHoldOver = false;
         st.meleeDash = false;
         st.meleeReturning = false;
+        st.meleeSoundMask = 0;
         st.kineticSwordReturn = false;
         st.kineticSwordAttack = true;
         st.kineticSwordDraft = false;
@@ -4447,8 +4491,14 @@ public class TkGunServer {
             player.hasImpulse = true;
         }
         setState(player.getServer(), player, TkGun.State.MELEE, attackTicks);
-        playSound(player, TkGun.SND_GREAT_SWORD_SLASH, 1.0F, 1.0F);
-        playSound(player, TkGun.SND_SKILL_SPARK, 2.0F, 1.0F);
+        playKineticSwordAnimationSounds(player, st,
+                TkGun.kineticSwordSpecialAnimation(startStep), 0L);
+        if (!ex3) {
+            playSound(player, TkGun.SND_SKILL_SPARK, 2.0F, 1.0F);
+        }
+        if (ex2) {
+            playSound(player, TkGun.SND_BREEZE_IDLE_AIR4, 1.0F, 1.0F);
+        }
         TkGun.LOGGER.info("[tkgun] 动能剑特殊分支 {} 启动（ATK_{}，{} tick）玩家={}",
                 TkGun.kineticSwordSpecialAnimation(startStep), startStep - 1,
                 attackTicks, player.getName().getString());
@@ -4524,6 +4574,7 @@ public class TkGunServer {
         st.meleeReturning = false;
         st.meleeDash = false;
         st.meleeHoldOver = false;
+        st.meleeSoundMask = 0;
         st.meleeHeld = false;
         st.meleePressedAt = 0L;
         player.stopUsingItem();
@@ -4531,7 +4582,7 @@ public class TkGunServer {
         lockKineticSwordRollComboPose(player, st);
         setState(player.getServer(), player, TkGun.State.ROLL,
                 TkGun.kineticSwordRollComboAttackTicks(clamped));
-        playSound(player, TkGun.SND_GREAT_SWORD_SLASH, 1.0F, 1.0F);
+        playKineticSwordAnimationSounds(player, st, "GS_ATK_" + clamped, 0L);
     }
 
     private static void tickKineticSwordRollCombo(ServerPlayer player, PState st, long now) {
@@ -4546,6 +4597,7 @@ public class TkGunServer {
         int step = Math.max(1, Math.min(TkGun.KINETIC_SWORD_ATTACK_TICKS.length,
                 st.kineticSwordRollComboStep));
         int stepTicks = TkGun.kineticSwordRollComboAttackTicks(step);
+        playKineticSwordAnimationSounds(player, st, "GS_ATK_" + step, Math.max(0L, elapsed));
         tickKineticSwordRollComboTraveled(player, st);
         // 整段锁定 WASD 与身体朝向；保留连斩自身的固定前冲。
         lockKineticSwordRollComboPose(player, st);
@@ -4635,6 +4687,7 @@ public class TkGunServer {
         st.meleeHoldOver = false;
         st.meleeDash = false;
         st.meleeReturning = false;
+        st.meleeSoundMask = 0;
         st.kineticSwordReturn = false;
         st.kineticSwordAttack = true;
         st.kineticSwordDraft = false;
@@ -4657,19 +4710,15 @@ public class TkGunServer {
         player.stopUsingItem();
         player.setSprinting(false);
         setState(player.getServer(), player, TkGun.State.MELEE, attackTicks);
-        playSound(player, TkGun.SND_GREAT_SWORD_SLASH, 1.0F, 1.0F);
+        playKineticSwordAnimationSounds(player, st, "GS_ATK_" + combo, 0L);
     }
 
     private static void beginKineticSwordAccelerationAttack(ServerPlayer player, PState st, long now) {
-        if (player.getServer() == null || !player.onGround() || !TkGun.isKineticSword(player)
-                || !st.kineticSwordDodgeBoost) {
+        if (player.getServer() == null || !player.onGround() || !TkGun.isKineticSword(player)) {
             return;
         }
         Vec3 inherited = player.getDeltaMovement();
         double inheritedSpeed = inherited.horizontalDistance();
-        if (inheritedSpeed <= 0.03D && !st.kineticSwordMoveInput) {
-            return;
-        }
         stopKineticSwordDodgeBoost(player, st, "accelerated ATK_5");
         st.kineticSwordSprintAttackQueuedUntil = 0L;
         st.kineticSwordAccelerationInitialSpeed = inheritedSpeed;
@@ -4683,6 +4732,7 @@ public class TkGunServer {
         st.meleeHoldOver = false;
         st.meleeDash = false;
         st.meleeReturning = false;
+        st.meleeSoundMask = 0;
         st.kineticSwordReturn = false;
         st.kineticSwordAttack = true;
         st.kineticSwordDraft = false;
@@ -4711,7 +4761,7 @@ public class TkGunServer {
         player.hasImpulse = true;
         setState(player.getServer(), player, TkGun.State.MELEE,
                 TkGun.KINETIC_SWORD_ACCEL_ATTACK_TICKS);
-        playSound(player, TkGun.SND_GREAT_SWORD_SLASH, 1.0F, 1.0F);
+        playKineticSwordAnimationSounds(player, st, "GS_ATK_5", 0L);
     }
 
     private static String kineticSwordAnimation(PState st) {
@@ -4761,7 +4811,8 @@ public class TkGunServer {
         player.setSprinting(false);
         setState(player.getServer(), player, TkGun.State.MELEE,
                 TkGun.KINETIC_SWORD_DRAFT_TICKS);
-        playSound(player, TkGun.SND_GREAT_SWORD_SLASH, 1.0F, 1.0F);
+        playKineticSwordAnimationSounds(player, st,
+                pair == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft", 0L);
     }
 
     private static void beginKineticSwordRecovery(ServerPlayer player, PState st, long now) {
@@ -4787,8 +4838,11 @@ public class TkGunServer {
         st.shotSeq++;
         st.meleeHeld = false;
         st.meleePressedAt = 0L;
+        st.meleeSoundMask = 0;
         setState(player.getServer(), player, TkGun.State.MELEE,
                 TkGun.KINETIC_SWORD_BACK_IDLE_TICKS);
+        playKineticSwordAnimationSounds(player, st,
+                TkGun.kineticSwordBackIdleAnimation(st.shotIndex, st.kineticSwordSpecial), 0L);
     }
 
     private static void tickKineticSword(ServerPlayer player, PState st, long now) {
@@ -4802,6 +4856,9 @@ public class TkGunServer {
             return;
         }
         if (st.kineticSwordReturn) {
+            playKineticSwordAnimationSounds(player, st,
+                    TkGun.kineticSwordBackIdleAnimation(st.shotIndex, st.kineticSwordSpecial),
+                    Math.max(0L, now - st.stateStarted));
             return;
         }
         if (st.kineticSwordAttack) {
@@ -4822,6 +4879,9 @@ public class TkGunServer {
 
     private static void tickKineticSwordDraft(ServerPlayer player, PState st, long now) {
         long elapsed = now - st.stateStarted;
+        playKineticSwordAnimationSounds(player, st,
+                st.meleeCombo == 2 ? "GS_ATK_2-3_draft" : "GS_ATK_4-5_draft",
+                Math.max(0L, elapsed));
         // 左键斩击允许缓慢移动：不再清零输入/水平速度，只在无移动输入时补前冲。
         player.setSprinting(false);
         tickKineticSwordAttackMotion(player, st, elapsed);
@@ -4856,6 +4916,10 @@ public class TkGunServer {
     private static void tickKineticSwordAttack(ServerPlayer player, PState st, long now) {
         long elapsed = now - st.stateStarted;
         boolean special = st.kineticSwordSpecial > 0;
+        playKineticSwordAnimationSounds(player, st,
+                special ? TkGun.kineticSwordSpecialAnimation(st.kineticSwordSpecial)
+                        : "GS_ATK_" + st.meleeCombo,
+                Math.max(0L, elapsed));
         if (special) {
             player.zza = 0.0F;
             player.xxa = 0.0F;
@@ -4983,6 +5047,7 @@ public class TkGunServer {
 
     private static void tickKineticSwordAccelerationAttack(ServerPlayer player, PState st, long now) {
         long elapsed = now - st.stateStarted;
+        playKineticSwordAnimationSounds(player, st, "GS_ATK_5", Math.max(0L, elapsed));
         player.setSprinting(false);
         player.zza = 0.0F;
         player.xxa = 0.0F;
@@ -5129,8 +5194,11 @@ public class TkGunServer {
         st.shotSeq++;
         st.meleeHeld = false;
         st.meleePressedAt = 0L;
+        st.meleeSoundMask = 0;
         setState(player.getServer(), player, TkGun.State.MELEE,
                 TkGun.KINETIC_SWORD_EX3_BACK_IDLE_TICKS);
+        playKineticSwordAnimationSounds(player, st,
+                TkGun.kineticSwordBackIdleAnimation(6, TkGun.KINETIC_SWORD_SPECIAL_EX3), 0L);
     }
 
     private static void finishKineticSwordEx(ServerPlayer player, PState st,
@@ -5195,15 +5263,11 @@ public class TkGunServer {
             return;
         }
         if (now > st.kineticSwordSprintAttackQueuedUntil || !TkGun.isKineticSword(player)
-                || !st.kineticSwordDodgeBoost) {
+                || st.state == TkGun.State.MELEE) {
             st.kineticSwordSprintAttackQueuedUntil = 0L;
             return;
         }
         if (st.state != TkGun.State.IDLE) {
-            return;
-        }
-        if (!st.kineticSwordMoveInput && player.getDeltaMovement().horizontalDistance() <= 0.03D) {
-            st.kineticSwordSprintAttackQueuedUntil = 0L;
             return;
         }
         beginKineticSwordAccelerationAttack(player, st, now);
@@ -7478,6 +7542,95 @@ public class TkGunServer {
 		st.hipAimUsingLast = using;
 	}
 
+	private static String heldWeaponId(ServerPlayer player) {
+		ItemStack held = player.getMainHandItem();
+		return held.isEmpty() ? "minecraft:air"
+				: net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+	}
+
+	private static boolean hasWeaponOwnedCombatState(PState st) {
+		return st.state == TkGun.State.MELEE
+				|| st.state == TkGun.State.SKILL_JUMP
+				|| st.state == TkGun.State.FALL_ATTACK
+				|| st.state == TkGun.State.FALL_ATTACK_RECOVERY
+				|| st.state == TkGun.State.ROLL || st.state == TkGun.State.ROLL_TO_IDLE
+				|| st.state == TkGun.State.SLIDE || st.state == TkGun.State.SLIDE_READY
+				|| st.kineticSwordAttack || st.kineticSwordReturn || st.kineticSwordRollCombo
+				|| st.kineticSwordDodgeBoost || st.kineticSwordSpecial > 0
+				|| st.thunderHammerAttack || st.thunderHammerReturn
+				|| st.thunderHammerExHolding || st.thunderHammerExAttack
+				|| st.thunderHammerExReturning;
+	}
+
+	/**
+	 * Switching from one melee weapon to another must not leave the previous
+	 * weapon's action flags (and the client's special pose) active.
+	 */
+	private static void resetCombatStateForWeaponSwitch(MinecraftServer server,
+			ServerPlayer player, PState st, long now) {
+		st.state = TkGun.State.IDLE;
+		st.stateStarted = now;
+		st.stateUntil = 0L;
+		st.shotSeq++;
+		st.deployed = false;
+		st.focusShots = 0;
+		st.focusRamp = 0;
+		st.meleeHeld = false;
+		st.meleePressedAt = 0L;
+		st.meleeCombo = 0;
+		st.meleeHitDone = false;
+		st.meleeQueued = false;
+		st.meleeMainEnded = false;
+		st.meleeReturning = false;
+		st.meleeDash = false;
+		st.meleeDashReturn = false;
+		st.meleeReturnRun = false;
+		st.meleeHoldOver = false;
+		st.meleeHoldHits = 0;
+		st.meleeSoundMask = 0;
+		st.kineticSwordAttack = false;
+		st.kineticSwordReturn = false;
+		st.kineticSwordQueued = false;
+		st.kineticSwordDraft = false;
+		st.kineticSwordAccelerationAttack = false;
+		st.kineticSwordSpecial = 0;
+		st.kineticSwordSpecialQueued = 0;
+		st.kineticSwordRollCombo = false;
+		st.kineticSwordDodgeBoost = false;
+		st.kineticSwordSprintAttackQueuedUntil = 0L;
+		st.kineticSwordHitIndex = 0;
+		st.kineticSwordMoveDistance = 0.0D;
+		st.kineticSwordMoveTraveled = 0.0D;
+		st.kineticSwordExLanded = false;
+		st.kineticSwordExLaunched = false;
+		st.kineticSwordExApexReached = false;
+		st.kineticSwordExHitDealt = false;
+		st.kineticSwordEx3ImpactDone = false;
+		st.thunderHammerAttack = false;
+		st.thunderHammerReturn = false;
+		st.thunderHammerQueued = false;
+		st.thunderHammerExHeld = false;
+		st.thunderHammerExQueued = false;
+		st.thunderHammerExHolding = false;
+		st.thunderHammerExAttack = false;
+		st.thunderHammerExReturning = false;
+		st.thunderHammerExImpactStarted = false;
+		st.thunderHammerExFullChargeRelease = false;
+		st.thunderHammerExAimValid = false;
+		st.thunderHammerExStage = 0;
+		st.thunderHammerHitIndex = 0;
+		st.thunderHammerMoveDistance = 0.0D;
+		st.thunderHammerMoveTraveled = 0.0D;
+		player.stopUsingItem();
+		player.setSprinting(false);
+		player.setNoGravity(false);
+		player.fallDistance = 0.0F;
+		Vec3 velocity = player.getDeltaMovement();
+		player.setDeltaMovement(0.0D, Math.min(0.0D, velocity.y), 0.0D);
+		player.hurtMarked = true;
+		broadcast(server, player, TkGun.State.IDLE, 0, st.heat);
+	}
+
 	private static void tickAll(MinecraftServer server) {
         FortressSkillKnockbackService.tick(server);
         MeleeImpactService.tick(server);
@@ -7492,6 +7645,15 @@ public class TkGunServer {
 			PState st = state(player);
 			enforceFocusSupport(player, st);
 			long now = player.level().getGameTime();
+			String heldWeapon = heldWeaponId(player);
+			if (!heldWeapon.equals(st.heldWeaponId)) {
+				st.heldWeaponId = heldWeapon;
+				if (hasWeaponOwnedCombatState(st)) {
+					resetCombatStateForWeaponSwitch(server, player, st, now);
+					TkGun.LOGGER.info("[tkgun] 武器切换 -> {}，已清理上一把武器的攻击状态 玩家={}",
+							heldWeapon, player.getName().getString());
+				}
+			}
 			syncHipAimTransition(player, st, now);
 			boolean holdingGunNow = TkGun.holdingGun(player);
 			if (TkGun.usesAmmoRing(player)) {

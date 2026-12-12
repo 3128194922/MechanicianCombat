@@ -2,6 +2,8 @@ package com.mechaniciancombat.client;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mechaniciancombat.TkGun;
+import net.minecraft.resources.ResourceLocation;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -95,6 +97,33 @@ public final class RegistryAssetContract {
 		}
 		if (!missing.isEmpty()) {
 			throw new AssertionError("sound events referencing missing ogg files: "
+					+ String.join(", ", missing));
+		}
+		// 反向检查：代码里所有 SND_* 与动画关键帧映射都必须在 sounds.json 注册。
+		// 历史上 glaive_slash2 / double_axe_swing1 / claymore_swing 等 ogg 存在但漏注册，
+		// 表现就是“攻击完全没有音效”，客户端日志只有 unknown soundEvent。
+		for (TkGun.KeyframeSound sound : TkGun.KEYFRAME_SOUNDS.values()) {
+			String id = sound.id().getPath();
+			if (!sounds.has(id)) {
+				missing.add("KEYFRAME_SOUNDS -> " + id);
+			}
+		}
+		try {
+			for (java.lang.reflect.Field field : TkGun.class.getDeclaredFields()) {
+				if (!field.getName().startsWith("SND_")
+						|| field.getType() != ResourceLocation.class) {
+					continue;
+				}
+				ResourceLocation id = (ResourceLocation) field.get(null);
+				if (id != null && !sounds.has(id.getPath())) {
+					missing.add(field.getName() + " -> " + id.getPath());
+				}
+			}
+		} catch (ReflectiveOperationException error) {
+			throw new AssertionError("cannot inspect TkGun sound constants", error);
+		}
+		if (!missing.isEmpty()) {
+			throw new AssertionError("sound ids missing from sounds.json: "
 					+ String.join(", ", missing));
 		}
 		if (files == 0) {

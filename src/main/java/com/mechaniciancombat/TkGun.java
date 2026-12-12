@@ -17,7 +17,7 @@ public final class TkGun {
 	 * <p>为什么要它：进服日志里打出来，"是不是还在跑旧 jar / 客户端服务端是不是同一份"一眼就知道
 	 * （2026-10-17 排查时吃过一次亏：所有版本的启动日志长得一模一样）。
 	 */
-	public static final String BUILD = "r1421-forge-port";
+	public static final String BUILD = "r1421-forge-port-0.6.4";
 	/** Shared gain for backpack animation and target-mark feedback sounds. */
 	public static final float BACKPACK_SOUND_VOLUME = 0.5F;
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -221,6 +221,8 @@ public final class TkGun {
 	public static final int KINETIC_SWORD_ACCEL_ATTACK_TICKS = 11;
 	public static final int KINETIC_SWORD_ACCEL_MOVE_END_TICK = 10;
 	public static final double KINETIC_SWORD_ACCEL_DISTANCE = 2.0D;
+	/** 翻滚结束后仍可兑现左键冲刺 ATK_5 的输入缓冲（覆盖 ROLL + roll_to_idle）。 */
+	public static final int KINETIC_SWORD_SPRINT_ATTACK_BUFFER_TICKS = 20;
 	/** 动能剑跳跃参数（按原版空气阻力调过：4 格高 / 6 格远）。 */
 	public static final double KINETIC_SWORD_JUMP_HORIZONTAL_SPEED = 0.485D;
 	public static final double KINETIC_SWORD_JUMP_VERTICAL_SPEED = 0.8032D;
@@ -892,6 +894,7 @@ public final class TkGun {
 			Map.entry("1.mp3", new KeyframeSound(SND_VERITAS_MELEE_CHARGE, 1.0F, 1.0F)),
 			Map.entry("explosion1", new KeyframeSound(SND_EXPLOSION1, 1.0F, 1.0F)),
 			Map.entry("great_sword_slash", new KeyframeSound(SND_GREAT_SWORD_SLASH, 1.0F, 1.0F)),
+			Map.entry("magic_wind_1.mp3", new KeyframeSound(SND_MAGIC_WIND1, 1.0F, 1.0F)),
 			Map.entry("smash_air2", new KeyframeSound(SND_SMASH_AIR2, 1.0F, 1.0F)),
 			Map.entry("smash_air3", new KeyframeSound(SND_SMASH_AIR3, 1.0F, 1.0F)),
 			Map.entry("smash_ground_heavy", new KeyframeSound(SND_SMASH_GROUND_HEAVY, 1.0F, 1.0F)),

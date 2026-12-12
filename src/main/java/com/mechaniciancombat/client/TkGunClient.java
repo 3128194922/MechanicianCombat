@@ -284,6 +284,7 @@ public final class TkGunClient {
 	private static final VentEmissionTracker VENTING_PLAYERS = new VentEmissionTracker();
 	private static final ResourceLocation GUN_STEP_MODIFIER = TkGun.id("gun_step_height");
 	private static boolean heldGunLastTick;
+	private static String lastHeldWeaponId = "";
 	/** 停下之后还当作"在动"几 tick，免得临界速度来回抖。 */
 	private static final int MOVING_HOLD_TICKS = 4;
 	/** 每 tick 水平位移超过 0.02 格（= 0.4 格/秒）才算走（潜行 0.065、疾跑 0.28 都远超它）。 */
@@ -1036,6 +1037,7 @@ public final class TkGunClient {
 			muzzleValid = false;
 			PERSPECTIVE_GUARD.reset();
 			heldGunLastTick = false;
+			lastHeldWeaponId = "";
 			FallbackShoulderCamera.leave(client);
 			GunCamera.resetVanillaState();
 			CameraPerspectiveTransition.reset();
@@ -1077,6 +1079,14 @@ public final class TkGunClient {
 		}
 		helmetToggleKeyDown = helmetKeyDown;
 		boolean holdingGunNow = TkGun.holdingGun(client.player);
+		String mainWeapon = net.minecraft.core.registries.BuiltInRegistries.ITEM
+				.getKey(client.player.getMainHandItem().getItem()).toString();
+		if (!mainWeapon.equals(lastHeldWeaponId)) {
+			if (!lastHeldWeaponId.isEmpty()) {
+				GunClientState.onWeaponChanged(client.player.getId());
+			}
+			lastHeldWeaponId = mainWeapon;
+		}
 		boolean kineticSwordNow = TkGun.isKineticSword(client.player);
 		boolean kineticMoveInput = kineticSwordNow && hasMovementInput(client.player.getId());
 		if (kineticMoveInput != kineticSwordMoveInput) {
