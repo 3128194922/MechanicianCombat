@@ -472,5 +472,8 @@
   作者埋的 `ATK_*` scale 窗口只有 1–2 帧，可能整段落在两次采样之间，`sample(...)` 只读到窗口后的 0。
 - 修复：`KineticSwordRotateEffect` 的 scale 采样改为回看一个 tick 对应的动画时间，
   只要区间内出现过非零 scale 就维持这一帧的刀光；第一/第三人称共用同一采样器。
-- 验证状态：`gradlew build --offline` 通过；部署 SHA256 `871F77E6CBB959477E5070E2AA6F8248B144B664704822164254B43E9D427DA1`。尚未进 `TestClient` 目视确认最后三段刀光。`[构建验证；视觉未验证]`
+- 追加：`GS_ATK_2-3_draft` / `GS_ATK_4-5_draft` 是本地两段合并片段，作者没有给它们
+  `ATK_*` 刀光通道；现在按 0.3333s 命中点分别映射到 `GS_ATK_2/3` 与 `GS_ATK_4/5` 的特效时间线，
+  修复按住左键进入后半段普攻时 3/5 段无刀光。
+- 验证状态：`gradlew build --offline` 通过；部署 SHA256 `76B196B886261B2AA102BEEE792B03ECCADEBC790D053EA873CB0CDA9499560B`。尚未进 `TestClient` 目视确认最后三段刀光。`[构建验证；视觉未验证]`
 

@@ -39,7 +39,8 @@ public final class KineticSwordRotateEffect {
 				.attackAnimationSpeed(entry);
 		double seconds = (GunClientState.effectElapsed(entity.getId())
 				+ partialTick) * speed / 20.0D;
-		Map<String, BoneChannels> bones = load().get(animation);
+		EffectSample sample = effectSample(animation, seconds);
+		Map<String, BoneChannels> bones = load().get(sample.animation());
 		if (bones == null) {
 			return false;
 		}
@@ -47,9 +48,9 @@ public final class KineticSwordRotateEffect {
 			if (!bone.startsWith("ATK_")) {
 				continue;
 			}
-			BoneChannels channels = channels(animation, bone);
+			BoneChannels channels = channels(sample.animation(), bone);
 			Vec3 scale = sampleScaleForInterval(
-					channels == null ? null : channels.scale(), seconds,
+					channels == null ? null : channels.scale(), sample.seconds(),
 					effectStepSeconds(entry));
 			if (scale != null && Math.abs(scale.x()) > 1.0E-4F
 					&& Math.abs(scale.y()) > 1.0E-4F
@@ -71,25 +72,26 @@ public final class KineticSwordRotateEffect {
 			hide(bone);
 			return;
 		}
-		BoneChannels channels = channels(animation, bone.getName());
 		double speed = com.mechaniciancombat.client.KineticSwordFirstPersonState
 				.attackAnimationSpeed(entry);
 		double seconds = (GunClientState.effectElapsed(entity.getId())
 				+ partialTick) * speed / 20.0D;
-		Vec3 rotation = sample(channels == null ? null : channels.rotation(), seconds);
+		EffectSample sample = effectSample(animation, seconds);
+		BoneChannels channels = channels(sample.animation(), bone.getName());
+		Vec3 rotation = sample(channels == null ? null : channels.rotation(), sample.seconds());
 		if (rotation != null) {
 			bone.setRotX((float) Math.toRadians(rotation.x()));
 			bone.setRotY((float) Math.toRadians(rotation.y()));
 			bone.setRotZ((float) Math.toRadians(rotation.z()));
 		}
-		Vec3 position = sample(channels == null ? null : channels.position(), seconds);
+		Vec3 position = sample(channels == null ? null : channels.position(), sample.seconds());
 		if (position != null) {
 			bone.setPosX(position.x());
 			bone.setPosY(position.y());
 			bone.setPosZ(position.z());
 		}
 		Vec3 scale = sampleScaleForInterval(
-				channels == null ? null : channels.scale(), seconds,
+				channels == null ? null : channels.scale(), sample.seconds(),
 				effectStepSeconds(entry));
 		setScale(bone, scale == null
 				? ("EFFECT".equals(bone.getName()) ? ONE : ZERO) : scale);
@@ -237,6 +239,25 @@ public final class KineticSwordRotateEffect {
 		return visible != null ? visible : current;
 	}
 
+	/**
+	 * 本地 draft 连段（2-3 / 4-5）是两段普通攻击的合并片段，作者没有给它们
+	 * 拷贝 ATK_* 刀光通道。这里把 0.3333s 的两个命中点映射回对应的普通片段：
+	 * 2-3 -> GS_ATK_2 / GS_ATK_3，4-5 -> GS_ATK_4 / GS_ATK_5。
+	 */
+	private static EffectSample effectSample(String animation, double seconds) {
+		if ("GS_ATK_2-3_draft".equals(animation)) {
+			return seconds < 0.3333D
+					? new EffectSample("GS_ATK_2", seconds)
+					: new EffectSample("GS_ATK_3", seconds - 0.3333D);
+		}
+		if ("GS_ATK_4-5_draft".equals(animation)) {
+			return seconds < 0.3333D
+					? new EffectSample("GS_ATK_4", seconds)
+					: new EffectSample("GS_ATK_5", seconds - 0.3333D);
+		}
+		return new EffectSample(animation, seconds);
+	}
+
 	private static double effectStepSeconds(GunClientState.Entry entry) {
 		return com.mechaniciancombat.client.KineticSwordFirstPersonState
 				.attackAnimationSpeed(entry) / 20.0D;
@@ -252,6 +273,9 @@ public final class KineticSwordRotateEffect {
 	private record BoneChannels(TreeMap<Double, Vec3> rotation,
 								TreeMap<Double, Vec3> position,
 								TreeMap<Double, Vec3> scale) {
+	}
+
+	private record EffectSample(String animation, double seconds) {
 	}
 
 	private record Vec3(float x, float y, float z) {
