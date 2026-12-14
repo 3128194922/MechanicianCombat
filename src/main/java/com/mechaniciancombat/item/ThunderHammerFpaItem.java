@@ -2,6 +2,8 @@ package com.mechaniciancombat.item;
 
 import com.mechaniciancombat.client.ThunderHammerFirstPersonState;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimationController;
@@ -32,14 +34,10 @@ public final class ThunderHammerFpaItem extends Item implements GeoItem {
 			}
 			return state.setAndContinue(rawFor(name));
 		}).setAnimationSpeedHandler(item -> ThunderHammerFirstPersonState.animationSpeed())
-				.setParticleKeyframeHandler(event -> {
-					var player = net.minecraft.client.Minecraft.getInstance().player;
-					if (player != null) {
-						com.mechaniciancombat.client.ThunderHammerParticleEvents.play(
-								player, event.getKeyframeData().getEffect(),
-								event.getKeyframeData().getLocator());
-					}
-				}));
+				.setParticleKeyframeHandler(event -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+						() -> () -> com.mechaniciancombat.client.ThunderHammerParticleEvents
+								.playForLocalPlayer(event.getKeyframeData().getEffect(),
+										event.getKeyframeData().getLocator()))));
 	}
 
 	private static RawAnimation rawFor(String name) {

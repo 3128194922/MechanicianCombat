@@ -246,6 +246,12 @@ tasks.register('verifyPacketRoundTrip', JavaExec) {
     mainClass = 'com.mechaniciancombat.client.PacketRoundTripContract'
 }
 
+tasks.register('verifyDedicatedServerClasspath', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.mechaniciancombat.client.DedicatedServerClasspathContract'
+}
+
 tasks.register('verifyBackpackAttachment', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -287,6 +293,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyFirstPersonPropGating')
     dependsOn tasks.named('verifyRegistryAssets')
     dependsOn tasks.named('verifyPacketRoundTrip')
+    dependsOn tasks.named('verifyDedicatedServerClasspath')
 }
 
 // Reobfuscation retains archive entries. Normalize their timestamps and ordering

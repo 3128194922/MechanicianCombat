@@ -477,3 +477,23 @@
   修复按住左键进入后半段普攻时 3/5 段无刀光。
 - 验证状态：`gradlew build --offline` 通过；部署 SHA256 `76B196B886261B2AA102BEEE792B03ECCADEBC790D053EA873CB0CDA9499560B`。尚未进 `TestClient` 目视确认最后三段刀光。`[构建验证；视觉未验证]`
 
+### 2026-12-14：修复专用服务端注册阶段加载 `LocalPlayer`（0.6.5）
+
+- 现象：`2MechanicianCombat` 0.6.3/0.6.4 同步到 `MinecraftServer` 后启动失败，
+  `RuntimeDistCleaner` 报 `Attempted to load class net/minecraft/client/player/LocalPlayer for
+  invalid dist DEDICATED_SERVER`，栈顶为 `ModRegistries.lambda$static$40(ModRegistries.java:168)`。
+- 原因：公共侧 `item/ThunderHammerFpaItem` 的 GeckoLib 粒子关键帧 lambda 直接访问
+  `Minecraft.getInstance().player`。`Minecraft.player` 声明类型是 `LocalPlayer`，
+  专用服务端在 `RegisterEvent` 加载物品类做校验时必须解析该类型，于是 dist 清理器直接抛错；
+  运行时判空无法规避，类解析在判空之前。
+- 修复：公共类不再触碰任何 `net/minecraft/client/**` 符号。新增
+  `client/ThunderHammerParticleEvents.playForLocalPlayer(effect, locator)` 承接取本机玩家的逻辑，
+  公共侧改为 `DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ...)` 延迟调用。
+- 回归检查：新增 `DedicatedServerClasspathContract`，扫描 `build/classes/java/main`，
+  `client`/`mixin` 之外的 class 常量池出现 `net/minecraft/client` 即失败；
+  `verifyDedicatedServerClasspath` 已挂到 `check`。
+- 验证状态：`verifyDedicatedServerClasspath` 通过；`Deploy-Mod` 构建成功，两端 SHA256
+  `29070606CDF7E0D5D6A04CDA0EE7B30B46C26B19EB674506B40E92512758D3FF`；
+  `MinecraftServer` 加载 `tkgun 0.6.5-r1421-porting` 并 `Done (2.421s)`，日志无 `invalid dist` 行。
+  客户端雷锤关键帧粒子实机表现未复验。`[服务端启动已验证；客户端视觉未验证]`
+

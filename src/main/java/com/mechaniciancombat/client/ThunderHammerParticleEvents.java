@@ -3,6 +3,7 @@ package com.mechaniciancombat.client;
 import com.mechaniciancombat.TkGun;
 import com.mechaniciancombat.TkGunParticles;
 import com.mechaniciancombat.client.rig.BowgunRigRenderer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -16,6 +17,17 @@ public final class ThunderHammerParticleEvents {
 	}
 
 	private static final Map<UUID, LastEvent> LAST_EVENTS = new ConcurrentHashMap<>();
+
+	/**
+	 * 公共侧 `ThunderHammerFpaItem` 的关键帧回调只能经由这里取本机玩家。
+	 *
+	 * <p>`Minecraft.player` 的声明类型是 `LocalPlayer`，一旦这个字段访问出现在公共类里，
+	 * 专用服务端在注册物品（类校验）阶段就会去加载 `LocalPlayer` 并崩溃。
+	 */
+	public static boolean playForLocalPlayer(String effect, String locator) {
+		Player player = Minecraft.getInstance().player;
+		return player != null && play(player, effect, locator);
+	}
 
 	public static boolean play(Player player, String effect, String locator) {
 		String key = effect == null ? "" : effect.trim();
