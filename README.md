@@ -10,6 +10,12 @@
 
 > **这不是上游 1.21.1 版本的等价发行版。** 本 Fork 与上游的模组 ID、网络协议、物品数据和依赖均不同，不能与上游 JAR 混装，也不能直接加载 1.21.1 世界。
 
+## 双版本维护
+
+- **纯移植版**：[`3128194922/MechanicianCombat-Forge`](https://github.com/3128194922/MechanicianCombat-Forge)，本地目录 `E:\MinecraftProject\MyMods\MechanicianCombatForge`，用于完整承接上游 Forge 1.20.1 移植基线。
+- **魔改版（本仓库）**：在纯移植版基础上保留本地动力剑、WASD 冲刺方向、准心/腰射和手感定制；不把定制方案反向覆盖到纯移植版。
+- 两个 JAR 使用同一模组 ID `tkgun`，不可同时安装。
+
 ## 与上游版本的主要差异
 
 | 项目 | 上游 OrcosD-art/MechanicianCombat | 本 Fork |
